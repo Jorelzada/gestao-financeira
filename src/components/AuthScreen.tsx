@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Info,
   Lock,
   Mail,
   ShieldCheck,
@@ -14,7 +15,6 @@ import { useAuth } from '../contexts/AuthContext';
 
 export function AuthScreen() {
   const {
-    signInWithGoogle,
     signInAsGuest,
     signInWithEmail,
     signUpWithEmail,
@@ -119,7 +119,7 @@ export function AuthScreen() {
                   {mode === 'login' ? 'Acessar sua conta' : 'Criar nova conta'}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Entre com e-mail e senha, Google ou modo anônimo.
+                  Entre com e-mail e senha ou acesse em modo anônimo.
                 </p>
               </div>
 
@@ -182,6 +182,22 @@ export function AuthScreen() {
                 <p className="leading-relaxed">{authNotice}</p>
               </div>
             )}
+
+            <div className="p-3.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/70 text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2.5">
+              <Info className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 leading-relaxed">
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  Recomendação de segurança e verificação
+                </p>
+                <p>
+                  Não use e-mail e senha idênticos aos das suas contas pessoais ou bancárias — crie uma senha exclusiva para este sistema. Porém, informe um{' '}
+                  <strong className="font-semibold text-slate-900 dark:text-white">
+                    e-mail verdadeiro
+                  </strong>{' '}
+                  que você consiga acessar, pois é obrigatório confirmar o link de verificação enviado para ativar sua conta.
+                </p>
+              </div>
+            </div>
 
             <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-3.5">
               <div>
@@ -277,48 +293,19 @@ export function AuthScreen() {
 
             <div className="relative flex items-center">
               <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
-              <span className="px-3 text-xs text-slate-400">ou continue com</span>
+              <span className="px-3 text-xs text-slate-400">ou</span>
               <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={authBusy}
-                onClick={() => void signInWithGoogle()}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 transition-colors disabled:opacity-60 whitespace-nowrap"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                  />
-                </svg>
-                Google
-              </button>
-
-              <button
-                type="button"
-                disabled={authBusy}
-                onClick={() => void signInAsGuest()}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition-colors disabled:opacity-60 whitespace-nowrap"
-              >
-                <UserCheck className="w-4 h-4 text-[#2563EB] shrink-0" />
-                Modo Anônimo
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={() => void signInAsGuest()}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition-colors disabled:opacity-60 whitespace-nowrap"
+            >
+              <UserCheck className="w-4 h-4 text-[#2563EB] shrink-0" />
+              Entrar no Modo Anônimo
+            </button>
 
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <ShieldCheck className="w-4 h-4 text-[#16A34A] shrink-0" />

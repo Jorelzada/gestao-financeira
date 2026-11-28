@@ -112,6 +112,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!authReady) return;
     if (!user || (!user.isAnonymous && !emailVerified)) {
+      syncedBatchKeysRef.current.clear();
       setSettings(null);
       setAccounts([]);
       setCategories([]);

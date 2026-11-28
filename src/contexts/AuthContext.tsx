@@ -1,18 +1,20 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
-  GoogleAuthProvider,
-  linkWithPopup,
+  deleteUser,
+  EmailAuthProvider,
+  linkWithCredential,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInAnonymously,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { deleteUserWorkspaceData } from '../services/firestoreService';
 
 interface AuthContextValue {
   user: User | null;
@@ -22,14 +24,14 @@ interface AuthContextValue {
   authError: string | null;
   authNotice: string | null;
   clearAuthMessages: () => void;
-  signInWithGoogle: () => Promise<void>;
   signInAsGuest: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   refreshVerificationStatus: () => Promise<boolean>;
-  upgradeGuestToGoogle: () => Promise<void>;
+  upgradeGuestWithEmail: (email: string, password: string) => Promise<boolean>;
+  deleteAccount: (password?: string) => Promise<boolean>;
   logout: () => Promise<void>;
 }
 
@@ -37,14 +39,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 function translateAuthError(error: unknown): string {
   const code = (error as { code?: string })?.code ?? '';
-  if (code === 'auth/popup-closed-by-user') {
-    return 'A janela de login foi fechada antes da conclusão.';
-  }
-  if (code === 'auth/popup-blocked') {
-    return 'O navegador bloqueou o pop-up de login. Permita pop-ups para este site e tente novamente.';
-  }
   if (code === 'auth/admin-restricted-operation' || code === 'auth/operation-not-allowed') {
-    return 'Este método de login ainda não está ativado no Firebase Console (Authentication → Sign-in method). Ative o provedor no console ou use Continuar com Google.';
+    return 'Este método de login ainda não está ativado no Firebase Console (Authentication → Sign-in method).';
   }
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
     return 'E-mail ou senha incorretos. Verifique os dados informados.';
@@ -62,7 +58,10 @@ function translateAuthError(error: unknown): string {
     return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
   }
   if (code === 'auth/credential-already-in-use') {
-    return 'Esta conta Google já possui dados próprios no Gestão Financeira. Faça sair e entre diretamente com o Google.';
+    return 'Este e-mail já pertence a outra conta no Gestão Financeira. Saia desta sessão e entre com e-mail e senha.';
+  }
+  if (code === 'auth/requires-recent-login') {
+    return 'Por segurança, faça login novamente antes de excluir a conta.';
   }
   if (code === 'auth/network-request-failed') {
     return 'Falha de conexão ao autenticar. Verifique sua internet e tente novamente.';
@@ -90,19 +89,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const clearAuthMessages = () => {
     setAuthError(null);
     setAuthNotice(null);
-  };
-
-  const signInWithGoogle = async () => {
-    setAuthBusy(true);
-    clearAuthMessages();
-    try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-    } catch (err) {
-      setAuthError(translateAuthError(err));
-    } finally {
-      setAuthBusy(false);
-    }
   };
 
   const signInAsGuest = async () => {
@@ -198,16 +184,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const upgradeGuestToGoogle = async () => {
-    if (!auth.currentUser) return;
+  const upgradeGuestWithEmail = async (email: string, password: string): Promise<boolean> => {
+    if (!auth.currentUser) return false;
     setAuthBusy(true);
     clearAuthMessages();
     try {
-      const provider = new GoogleAuthProvider();
-      await linkWithPopup(auth.currentUser, provider);
-      setEmailVerified(Boolean(auth.currentUser.emailVerified));
+      const credential = EmailAuthProvider.credential(email.trim(), password);
+      const cred = await linkWithCredential(auth.currentUser, credential);
+      await sendEmailVerification(cred.user);
+      setEmailVerified(Boolean(cred.user.emailVerified));
+      setAuthNotice('Conta vinculada! Enviamos um link de confirmação para o seu e-mail.');
+      return true;
     } catch (err) {
       setAuthError(translateAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const deleteAccount = async (password?: string): Promise<boolean> => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return false;
+
+    setAuthBusy(true);
+    clearAuthMessages();
+    try {
+      if (!currentUser.isAnonymous) {
+        if (!currentUser.email || !password) {
+          setAuthError('Informe sua senha atual para confirmar a exclusão permanente da conta.');
+          return false;
+        }
+        const credential = EmailAuthProvider.credential(currentUser.email, password);
+        await reauthenticateWithCredential(currentUser, credential);
+      }
+
+      await deleteUserWorkspaceData(currentUser.uid);
+
+      try {
+        await deleteUser(currentUser);
+      } catch (err) {
+        const code = (err as { code?: string })?.code ?? '';
+        if (currentUser.isAnonymous && code === 'auth/requires-recent-login') {
+          await signOut(auth);
+        } else {
+          throw err;
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem('financeflow_theme');
+        window.sessionStorage.clear();
+      }
+
+      setEmailVerified(false);
+      return true;
+    } catch (err) {
+      setAuthError(translateAuthError(err));
+      return false;
     } finally {
       setAuthBusy(false);
     }
@@ -236,14 +270,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authError,
         authNotice,
         clearAuthMessages,
-        signInWithGoogle,
         signInAsGuest,
         signInWithEmail,
         signUpWithEmail,
         sendPasswordReset,
         resendVerificationEmail,
         refreshVerificationStatus,
-        upgradeGuestToGoogle,
+        upgradeGuestWithEmail,
+        deleteAccount,
         logout,
       }}
     >

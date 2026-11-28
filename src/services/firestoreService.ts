@@ -1575,24 +1575,28 @@ const SUBCOLLECTIONS = [
   'categories',
 ] as const;
 
+async function purgeUserSubcollections(userId: string): Promise<void> {
+  for (const sub of SUBCOLLECTIONS) {
+    const snap = await getDocs(
+      query(collection(db, 'users', userId, sub), where('userId', '==', userId))
+    );
+    if (snap.empty) continue;
+    // Delete in chunks of 400 to respect Firestore 500-op batch limit
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const d of docs.slice(i, i + 400)) {
+        batch.delete(d.ref);
+      }
+      await batch.commit();
+    }
+  }
+}
+
 export async function resetUserWorkspace(userId: string): Promise<void> {
   const path = `users/${userId}`;
   try {
-    for (const sub of SUBCOLLECTIONS) {
-      const snap = await getDocs(
-        query(collection(db, 'users', userId, sub), where('userId', '==', userId))
-      );
-      if (snap.empty) continue;
-      // Delete in chunks of 400 to respect Firestore 500-op batch limit
-      const docs = snap.docs;
-      for (let i = 0; i < docs.length; i += 400) {
-        const batch = writeBatch(db);
-        for (const d of docs.slice(i, i + 400)) {
-          batch.delete(d.ref);
-        }
-        await batch.commit();
-      }
-    }
+    await purgeUserSubcollections(userId);
     await updateDoc(doc(db, 'users', userId), {
       seededDefaults: false,
       updatedAt: serverTimestamp(),
@@ -1600,5 +1604,15 @@ export async function resetUserWorkspace(userId: string): Promise<void> {
     await ensureUserWorkspace(userId, 'Minha Conta', 'light');
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteUserWorkspaceData(userId: string): Promise<void> {
+  const path = `users/${userId}`;
+  try {
+    await purgeUserSubcollections(userId);
+    await deleteDoc(doc(db, 'users', userId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
