@@ -61,6 +61,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [detectedFormat, setDetectedFormat] = useState<string | null>(null);
   const [redaction, setRedaction] = useState<RedactionSummary | null>(null);
+  const [ignoredBalanceLines, setIgnoredBalanceLines] = useState<number>(0);
   const [candidates, setCandidates] = useState<ImportedTransactionCandidate[]>([]);
   const [importedResultCount, setImportedResultCount] = useState<number | null>(null);
 
@@ -121,20 +122,22 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     await runFileParse(file);
   };
 
-  const runFileParse = async (file: File) => {
+  const runFileParse = async (file: File, overrideMode?: StatementImportMode) => {
+    const activeMode = overrideMode ?? mode;
     setParsing(true);
     setError(null);
     setWarnings([]);
     setImportedResultCount(null);
     try {
       const result = await parseStatementFile(file, {
-        mode,
+        mode: activeMode,
         categories,
         holderNameToStrip,
         existingTransactions: allTransactions,
       });
       setDetectedFormat(result.detectedFormat);
       setRedaction(result.redaction);
+      setIgnoredBalanceLines(result.ignoredBalanceLineCount);
       setWarnings(result.warnings);
       setCandidates(result.items);
     } catch (err) {
@@ -145,6 +148,13 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
       );
     } finally {
       setParsing(false);
+    }
+  };
+
+  const handleModeChange = (nextMode: StatementImportMode) => {
+    setMode(nextMode);
+    if (selectedFile) {
+      void runFileParse(selectedFile, nextMode);
     }
   };
 
@@ -165,6 +175,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     });
     setDetectedFormat(result.detectedFormat);
     setRedaction(result.redaction);
+    setIgnoredBalanceLines(result.ignoredBalanceLineCount);
     setWarnings(result.warnings);
     setCandidates(result.items);
     // Clear raw pasted text immediately after sanitizing into candidate rows
@@ -176,6 +187,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     setPastedText('');
     setCandidates([]);
     setRedaction(null);
+    setIgnoredBalanceLines(0);
     setWarnings([]);
     setDetectedFormat(null);
     setError(null);
@@ -230,13 +242,26 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
   const allSelected = candidates.length > 0 && candidates.every((c) => c.selected);
 
   const selectedTotals = useMemo(() => {
+    let incomeCount = 0;
     let incomeCents = 0;
+    let expenseCount = 0;
     let expenseCents = 0;
     for (const item of selectedItems) {
-      if (item.type === 'income') incomeCents += item.amountCents;
-      else expenseCents += item.amountCents;
+      if (item.type === 'income') {
+        incomeCount += 1;
+        incomeCents += item.amountCents;
+      } else {
+        expenseCount += 1;
+        expenseCents += item.amountCents;
+      }
     }
-    return { incomeCents, expenseCents };
+    return {
+      incomeCount,
+      incomeCents,
+      expenseCount,
+      expenseCents,
+      netCents: incomeCents - expenseCents,
+    };
   }, [selectedItems]);
 
   const hasSelectedCreditIncome =
@@ -311,7 +336,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
             Importação Segura com Remoção Automática de Dados Sensíveis
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Seu arquivo é lido exclusivamente no navegador. Antes de montar a lista para você marcar o que deseja subir, o sistema identifica, corta e descarta <strong>nome completo, CPF, CNPJ, RG, agência, conta bancária, número de cartão, CVV, endereço, CEP, telefone e e-mail</strong>. O arquivo original nunca é salvo no banco de dados.
+            Seu arquivo é lido exclusivamente no navegador. O sistema extrai apenas movimentações reais (dinheiro que entrou, saiu ou compras/pagamentos de fatura), ignora linhas de saldo como <strong>&quot;Saldo do dia&quot;</strong> e corta <strong>nome completo, CPF, CNPJ, RG, agência, conta, número de cartão, CVV, endereço, CEP, telefone e e-mail</strong>. O arquivo original nunca é salvo.
           </p>
         </div>
       </div>
@@ -362,7 +387,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
             <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
               <button
                 type="button"
-                onClick={() => setMode('bank_statement')}
+                onClick={() => handleModeChange('bank_statement')}
                 className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-md transition-colors ${
                   mode === 'bank_statement'
                     ? 'bg-white dark:bg-slate-900 gf-accent-text shadow-sm'
@@ -374,7 +399,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               </button>
               <button
                 type="button"
-                onClick={() => setMode('credit_card')}
+                onClick={() => handleModeChange('credit_card')}
                 className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-md transition-colors ${
                   mode === 'credit_card'
                     ? 'bg-white dark:bg-slate-900 gf-accent-text shadow-sm'
@@ -556,7 +581,10 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               </h3>
             </div>
             <span className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
-              {redaction.totalRemoved} dados sensíveis removidos · {redaction.removedLineCount} linhas de cabeçalho descartadas
+              {redaction.totalRemoved} dados sensíveis removidos · {redaction.removedLineCount} cabeçalhos descartados
+              {ignoredBalanceLines > 0
+                ? ` · ${ignoredBalanceLines} linha(s) de saldo/resumo ignorada(s)`
+                : ''}
             </span>
           </div>
 
@@ -608,13 +636,32 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Revisar Lançamentos para Subir ({selectedItems.length} de {candidates.length} marcados)
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                Receitas marcadas:{' '}
-                <strong className="text-[#16A34A]">{formatCentsToBRL(selectedTotals.incomeCents)}</strong>
-                {' · '}
-                Despesas marcadas:{' '}
-                <strong className="text-[#DC2626]">{formatCentsToBRL(selectedTotals.expenseCents)}</strong>
-              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                <span>
+                  Receitas marcadas ({selectedTotals.incomeCount}):{' '}
+                  <strong className="text-[#16A34A] dark:text-emerald-400">
+                    {formatCentsToBRL(selectedTotals.incomeCents)}
+                  </strong>
+                </span>
+                <span>
+                  Despesas marcadas ({selectedTotals.expenseCount}):{' '}
+                  <strong className="text-[#DC2626] dark:text-red-400">
+                    {formatCentsToBRL(selectedTotals.expenseCents)}
+                  </strong>
+                </span>
+                <span>
+                  Diferença líquida:{' '}
+                  <strong
+                    className={
+                      selectedTotals.netCents >= 0
+                        ? 'text-slate-900 dark:text-white'
+                        : 'text-[#DC2626] dark:text-red-400'
+                    }
+                  >
+                    {formatCentsToBRL(selectedTotals.netCents)}
+                  </strong>
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -759,8 +806,10 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                           onChange={(e) =>
                             updateRow(row.tempId, { type: e.target.value as TransactionType })
                           }
-                          className={`px-2 py-1 text-xs font-semibold rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 ${
-                            row.type === 'income' ? 'text-[#16A34A]' : 'text-[#DC2626]'
+                          className={`px-2 py-1 text-xs font-semibold rounded border bg-white dark:bg-slate-800 ${
+                            row.type === 'income'
+                              ? 'border-emerald-300 dark:border-emerald-800 text-[#16A34A] dark:text-emerald-400'
+                              : 'border-red-300 dark:border-red-800 text-[#DC2626] dark:text-red-400'
                           }`}
                         >
                           <option value="expense">Despesa</option>

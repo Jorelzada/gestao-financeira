@@ -3,6 +3,8 @@ import { getTodayDateStr } from './financeMath';
 
 export type StatementImportMode = 'bank_statement' | 'credit_card';
 
+export type SignConfidence = 'explicit_negative' | 'explicit_positive' | 'unsigned';
+
 export interface RedactionSummary {
   cpfCnpjCount: number;
   bankDataCount: number;
@@ -30,7 +32,15 @@ export interface StatementParseResult {
   detectedFormat: 'ofx' | 'csv' | 'pdf' | 'text';
   items: ImportedTransactionCandidate[];
   redaction: RedactionSummary;
+  ignoredBalanceLineCount: number;
   warnings: string[];
+}
+
+interface DraftCandidate {
+  date: string;
+  description: string;
+  signedCents: number;
+  signConfidence: SignConfidence;
 }
 
 function emptyRedaction(): RedactionSummary {
@@ -42,6 +52,15 @@ function emptyRedaction(): RedactionSummary {
     totalRemoved: 0,
     removedLineCount: 0,
   };
+}
+
+function normalizeForMatch(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function isValidCPF(digits: string): boolean {
@@ -175,8 +194,54 @@ function lineContainsDateAndAmount(line: string): boolean {
     /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/.test(line) ||
     /\b\d{4}-\d{2}-\d{2}\b/.test(line) ||
     /\b\d{1,2}\s+(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/i.test(line);
-  const hasAmount = /(?:R\$\s*)?[+-]?\(?\d[\d.]*,\d{2}\)?|\b\d+\.\d{2}\b/.test(line);
+  const hasAmount = /(?:R\$\s*)?[+\-\u2212\u2013\u2014]?\(?\d[\d.]*,\d{2}\)?|\b\d+\.\d{2}\b/.test(line);
   return hasDate && hasAmount;
+}
+
+/**
+ * Identifies balance snapshots and document summary lines ("Saldo do dia", "Saldo anterior",
+ * "Total da fatura", "Limite disponível", etc.) that do NOT represent money entering, leaving,
+ * or being charged/paid.
+ */
+export function isNonMovementBalanceOrSummaryLine(description: string, rawRowText?: string): boolean {
+  const candidates = [description, rawRowText]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .map((v) =>
+      normalizeForMatch(v)
+        // Strip leading dates/numbers/delimiters when inspecting rawRowText
+        .replace(/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{1,2}\s+(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:\s+\d{4})?)[\s;|,-]*/i, '')
+        .trim()
+    );
+
+  for (const norm of candidates) {
+    if (!norm) continue;
+
+    // Explicit balance lines: "Saldo", "Saldo do dia", "Saldo em 10/11", "Saldo anterior", etc.
+    if (
+      /^saldo(?:\s|$|:|-|\/|\()/i.test(norm) ||
+      /\bs\s+a\s+l\s+d\s+o\b/i.test(norm) ||
+      /\bsaldo\s+(?:do\s+dia|dia|anterior|inicial|final|atual|disponivel|bloqueado|total|parcial|de\s+abertura|de\s+fechamento|em\s+\d|em\s+conta|conta|poupanca|devedor|credor|restante|pendente|liquido|bruto|rotativo|parcelado|a\s+vencer|futuro|consolidado|aplicado|resgatavel|medio)\b/i.test(
+        norm
+      ) ||
+      /\bsaldo\b.*\b(?:do\s+dia|anterior|disponivel|bloqueado|final|atual|inicial)\b/i.test(norm)
+    ) {
+      return true;
+    }
+
+    // Statement / invoice totals & limit summaries (never individual cashflows)
+    if (
+      /^(?:total|subtotal)\s+(?:de\s+|da\s+|das\s+|dos\s+|do\s+)?(?:entradas|saidas|creditos|debitos|lancamentos|movimentacoes|movimentacao|gastos|compras|despesas|receitas|fatura|geral|mes|periodo)\b/i.test(
+        norm
+      ) ||
+      /\b(?:total\s+(?:da|desta|sua)\s+fatura|valor\s+total\s+da\s+fatura|valor\s+minimo|pagamento\s+minimo|resumo\s+(?:da\s+fatura|financeiro|dos\s+gastos|do\s+mes)|fatura\s+(?:anterior|atual|fechada|em\s+aberto)|limite\s+(?:total|disponivel|utilizado|de\s+credito|para\s+saque|rotativo|emergencial|cheque\s+especial)|melhor\s+dia\s+de\s+compra|data\s+(?:de\s+)?vencimento|vencimento\s+da\s+fatura|cet\s+(?:mensal|anual)|encargos\s+maximos|lancamentos\s+futuros|compras\s+futuras|parcelas\s+a\s+vencer|proximas\s+faturas|total\s+de\s+compras\s+parceladas)\b/i.test(
+        norm
+      )
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -196,7 +261,6 @@ function preprocessAndSanitizeLines(
 
     const isTxRow = lineContainsDateAndAmount(trimmed);
     if (!isTxRow && METADATA_HEADER_LINE_PATTERN.test(trimmed)) {
-      // Count which category this header line belongs to and discard the entire line
       const tempRedaction = emptyRedaction();
       redactInlinePII(trimmed, tempRedaction, extraHolderName);
       if (tempRedaction.totalRemoved === 0) {
@@ -284,9 +348,9 @@ export function parseFlexibleDate(raw: string, fallbackYear?: number): string | 
     }
   }
 
-  // "15 NOV" or "15 NOV 2025" (Nubank PDF)
+  // "15 NOV" or "15 de NOV" or "15 NOV 2025" (Nubank / Itaú PDF)
   const textMonth = s.match(
-    /^(\d{1,2})\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:\s+(\d{4}))?$/i
+    /^(\d{1,2})\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:\s+(?:de\s+)?(\d{4}))?$/i
   );
   if (textMonth) {
     const day = textMonth[1].padStart(2, '0');
@@ -300,22 +364,48 @@ export function parseFlexibleDate(raw: string, fallbackYear?: number): string | 
   return null;
 }
 
-export function parseSignedAmountCents(raw: string): number | null {
-  let s = raw.trim();
+export function parseSignedAmountWithConfidence(
+  raw: string
+): { signedCents: number; confidence: SignConfidence } | null {
+  let s = raw.replace(/[\u2212\u2013\u2014]/g, '-').trim();
   if (!s) return null;
 
+  let confidence: SignConfidence = 'unsigned';
   let negative = false;
+
+  // Handle surrounding parentheses: "(150,00)" or "(R$ 150,00)"
   if (s.startsWith('(') && s.endsWith(')')) {
     negative = true;
+    confidence = 'explicit_negative';
     s = s.slice(1, -1).trim();
   }
-  if (/\bD$/i.test(s) || /^-\s*/.test(s) || /-\s*$/.test(s)) {
+
+  // Strip currency codes so signs like "R$ -150,00" or "- R$ 150,00" or "R$ (150,00)" work cleanly
+  const noCurrency = s.replace(/R\$|BRL/gi, '').trim();
+  if (noCurrency.startsWith('(') && noCurrency.endsWith(')')) {
     negative = true;
-  } else if (/\bC$/i.test(s) || /^\+\s*/.test(s)) {
-    negative = false;
+    confidence = 'explicit_negative';
   }
 
-  const cleaned = s.replace(/[^\d.,]/g, '');
+  if (
+    /(?:^|[\s\d.,)])D$/i.test(noCurrency) ||
+    /\(-\)\s*$/.test(noCurrency) ||
+    /^-\s*/.test(noCurrency) ||
+    /-\s*$/.test(noCurrency)
+  ) {
+    negative = true;
+    confidence = 'explicit_negative';
+  } else if (
+    /(?:^|[\s\d.,)])C$/i.test(noCurrency) ||
+    /\(\+\)\s*$/.test(noCurrency) ||
+    /^\+\s*/.test(noCurrency) ||
+    /\+\s*$/.test(noCurrency)
+  ) {
+    negative = false;
+    confidence = 'explicit_positive';
+  }
+
+  const cleaned = noCurrency.replace(/[^\d.,]/g, '');
   if (!cleaned) return null;
 
   let normalized = cleaned;
@@ -333,28 +423,108 @@ export function parseSignedAmountCents(raw: string): number | null {
   if (!Number.isFinite(num) || num === 0) return null;
   const cents = Math.round(Math.abs(num) * 100);
   if (cents <= 0) return null;
-  return negative ? -cents : cents;
+
+  return {
+    signedCents: negative ? -cents : cents,
+    confidence,
+  };
+}
+
+export function parseSignedAmountCents(raw: string): number | null {
+  const parsed = parseSignedAmountWithConfidence(raw);
+  return parsed ? parsed.signedCents : null;
 }
 
 const KEYWORD_CATEGORY_MAP: Array<{ keywords: string[]; categoryHints: string[] }> = [
   {
-    keywords: ['ifood', 'rappi', 'restaurante', 'lanchonete', 'padaria', 'supermercado', 'mercado', 'atacad', 'carrefour', 'assai', 'extra', 'pao de acucar', 'cafe', 'burger', 'pizza'],
+    keywords: [
+      'ifood',
+      'rappi',
+      'restaurante',
+      'lanchonete',
+      'padaria',
+      'supermercado',
+      'mercado',
+      'atacad',
+      'carrefour',
+      'assai',
+      'extra',
+      'pao de acucar',
+      'cafe',
+      'burger',
+      'pizza',
+    ],
     categoryHints: ['alimenta'],
   },
   {
-    keywords: ['uber', '99', 'posto', 'combustivel', 'gasolina', 'etanol', 'estacionamento', 'pedagio', 'sem parar', 'veloe', 'onibus', 'metro', 'passagem'],
+    keywords: [
+      'uber',
+      '99',
+      'posto',
+      'combustivel',
+      'gasolina',
+      'etanol',
+      'estacionamento',
+      'pedagio',
+      'sem parar',
+      'veloe',
+      'onibus',
+      'metro',
+      'passagem',
+    ],
     categoryHints: ['transporte'],
   },
   {
-    keywords: ['aluguel', 'condominio', 'energia', 'cemig', 'enel', 'light', 'copel', 'sabesp', 'agua', 'gas', 'internet', 'vivo', 'claro', 'tim', 'iptu'],
+    keywords: [
+      'aluguel',
+      'condominio',
+      'energia',
+      'cemig',
+      'enel',
+      'light',
+      'copel',
+      'sabesp',
+      'agua',
+      'gas',
+      'internet',
+      'vivo',
+      'claro',
+      'tim',
+      'iptu',
+    ],
     categoryHints: ['moradia'],
   },
   {
-    keywords: ['farmacia', 'drogaria', 'raia', 'drogasil', 'pague menos', 'hospital', 'clinica', 'medico', 'dentista', 'exame', 'unimed', 'plano de saude'],
+    keywords: [
+      'farmacia',
+      'drogaria',
+      'raia',
+      'drogasil',
+      'pague menos',
+      'hospital',
+      'clinica',
+      'medico',
+      'dentista',
+      'exame',
+      'unimed',
+      'plano de saude',
+    ],
     categoryHints: ['saude', 'saúde'],
   },
   {
-    keywords: ['netflix', 'spotify', 'amazon prime', 'disney', 'youtube', 'icloud', 'google one', 'chatgpt', 'adobe', 'assinatura', 'globoplay'],
+    keywords: [
+      'netflix',
+      'spotify',
+      'amazon prime',
+      'disney',
+      'youtube',
+      'icloud',
+      'google one',
+      'chatgpt',
+      'adobe',
+      'assinatura',
+      'globoplay',
+    ],
     categoryHints: ['assinatura'],
   },
   {
@@ -387,18 +557,12 @@ export function suggestCategoryId(
   const valid = categories.filter((c) => c.type === type);
   if (valid.length === 0) return categories[0]?.id || '';
 
-  const normalizedDesc = description
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+  const normalizedDesc = normalizeForMatch(description);
 
   for (const rule of KEYWORD_CATEGORY_MAP) {
     if (rule.keywords.some((kw) => normalizedDesc.includes(kw))) {
       const matchedCat = valid.find((c) => {
-        const catNorm = c.name
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '');
+        const catNorm = normalizeForMatch(c.name);
         return rule.categoryHints.some((hint) => catNorm.includes(hint));
       });
       if (matchedCat) return matchedCat.id;
@@ -413,69 +577,250 @@ export function suggestCategoryId(
   return fallback?.id ?? valid[0].id;
 }
 
-function classifyCandidate(
-  signedCents: number,
-  description: string,
-  mode: StatementImportMode
-): { type: TransactionType; isCardPaymentLine: boolean } {
-  const lower = description.toLowerCase();
-  const isCardPaymentLine =
-    mode === 'credit_card' &&
-    (lower.includes('pagamento de fatura') ||
-      lower.includes('pagamento efetuado') ||
-      lower.includes('pgto fatura') ||
-      lower.includes('credito fatura') ||
-      lower.includes('estorno'));
+const STRONG_INCOME_PHRASES = [
+  'pix recebido',
+  'recebimento pix',
+  'pix cred',
+  'credito pix',
+  'pix de ',
+  'ted receb',
+  'doc receb',
+  'transferencia receb',
+  'transf receb',
+  'transf de ',
+  'salario',
+  'folha pagamento',
+  'pro-labore',
+  'pro labore',
+  'remuneracao',
+  'ferias',
+  'decimo terceiro',
+  '13o',
+  'deposito',
+  'credito em conta',
+  'credito salarial',
+  'rendimento',
+  'dividendo',
+  'jcp',
+  'resgate',
+  'cashback',
+  'reembolso',
+  'estorno',
+  'devolucao',
+  'restituicao',
+  'recebimento',
+  'recebido',
+  'honorarios',
+  'comissao',
+  'aluguel recebido',
+  'bonificacao',
+  'venda ',
+];
 
-  if (mode === 'credit_card') {
-    // In credit card statements, purchases are usually positive numbers (or negative in some CSVs like Nubank/Inter).
-    // If a credit card line is an explicit invoice payment/refund, mark it as income/credit and uncheck by default.
-    if (isCardPaymentLine) {
-      return { type: 'income', isCardPaymentLine: true };
-    }
-    return { type: 'expense', isCardPaymentLine: false };
-  }
+const STRONG_EXPENSE_PHRASES = [
+  'pix enviado',
+  'envio pix',
+  'pix transf',
+  'transf pix',
+  'pix para',
+  'pagamento pix',
+  'pix qr',
+  'compra',
+  'debito',
+  'deb ',
+  'deb.',
+  'cartao',
+  'pagamento',
+  'pagto',
+  'pgto',
+  'fatura',
+  'boleto',
+  'titulo',
+  'convenio',
+  'darf',
+  'gps',
+  'ipva',
+  'iptu',
+  'guia ',
+  'ted env',
+  'doc env',
+  'transferencia env',
+  'transf env',
+  'transf para',
+  'saque',
+  'retirada',
+  'caixa 24',
+  'banco24',
+  'tarifa',
+  'taxa ',
+  'anuidade',
+  'iof',
+  'juros',
+  'multa',
+  'encargo',
+  'pacote de serv',
+  'cesta de serv',
+  'manutencao',
+  'deb aut',
+  'debito auto',
+  'aplicacao',
+  'aporte',
+  'recarga',
+  'aluguel',
+  'condominio',
+  'energia',
+  'agua ',
+  'internet',
+  'telefone',
+  'uber',
+  '99',
+  'ifood',
+  'rappi',
+  'supermercado',
+  'mercado',
+  'farmacia',
+  'drogaria',
+  'posto ',
+  'combustivel',
+  'restaurante',
+  'padaria',
+  'lanchonete',
+  'netflix',
+  'spotify',
+  'amazon',
+  'assinatura',
+  'mensalidade',
+  'escola',
+  'faculdade',
+  'plano de saude',
+  'hospital',
+  'clinica',
+  'shopee',
+  'mercado livre',
+];
 
-  return {
-    type: signedCents >= 0 ? 'income' : 'expense',
-    isCardPaymentLine: false,
-  };
+function isCardCreditOrPaymentDescription(normalizedDesc: string): boolean {
+  return (
+    normalizedDesc.includes('pagamento de fatura') ||
+    normalizedDesc.includes('pagamento fatura') ||
+    normalizedDesc.includes('pagamento efetuado') ||
+    normalizedDesc.includes('pgto fatura') ||
+    normalizedDesc.includes('pagamento recebido') ||
+    normalizedDesc.includes('credito fatura') ||
+    normalizedDesc.includes('credito em fatura') ||
+    normalizedDesc.includes('estorno') ||
+    normalizedDesc.includes('devolucao') ||
+    normalizedDesc.includes('reembolso') ||
+    normalizedDesc.includes('desconto na fatura') ||
+    normalizedDesc.includes('abatimento')
+  );
 }
 
-function makeCandidate(
-  index: number,
-  date: string,
-  description: string,
-  signedCents: number,
-  mode: StatementImportMode,
-  categories: Category[]
-): ImportedTransactionCandidate {
-  const cleanDesc = (description || 'Lançamento importado').slice(0, 120).trim();
-  const { type, isCardPaymentLine } = classifyCandidate(signedCents, cleanDesc, mode);
-
-  return {
-    tempId: `imp_${index}_${date}_${Math.abs(signedCents)}`,
-    selected: !isCardPaymentLine,
-    date,
-    description: cleanDesc,
-    amountCents: Math.abs(signedCents),
-    type,
-    categoryId: suggestCategoryId(cleanDesc, type, categories),
-    status: 'paid',
-    notes: mode === 'credit_card' ? 'Importado de fatura' : 'Importado de extrato',
-    isPossibleDuplicate: false,
-    isCreditCardPaymentLine: isCardPaymentLine,
-  };
-}
-
-function parseOFXContent(
-  rawText: string,
+function classifyDrafts(
+  drafts: DraftCandidate[],
   mode: StatementImportMode,
   categories: Category[],
+  batchId: string
+): ImportedTransactionCandidate[] {
+  const hasExplicitNegativeInBank = drafts.some(
+    (d) => d.signConfidence === 'explicit_negative'
+  );
+
+  // In credit card mode, infer whether purchases are positive or negative using non-payment/refund rows
+  const purchaseSignDrafts = drafts.filter(
+    (d) => !isCardCreditOrPaymentDescription(normalizeForMatch(d.description))
+  );
+  const positiveCardCount = purchaseSignDrafts.filter((d) => d.signedCents > 0).length;
+  const negativeCardCount = purchaseSignDrafts.filter((d) => d.signedCents < 0).length;
+  const creditCardHasMixedSigns = positiveCardCount > 0 && negativeCardCount > 0;
+  const creditCardPurchasesArePositive = positiveCardCount >= negativeCardCount;
+
+  return drafts.map((draft, index) => {
+    const cleanDesc = (draft.description || 'Lançamento importado').slice(0, 120).trim();
+    const normDesc = normalizeForMatch(cleanDesc);
+
+    let type: TransactionType;
+    let isCardPaymentLine = false;
+
+    if (mode === 'credit_card') {
+      const descIsPaymentOrRefund = isCardCreditOrPaymentDescription(normDesc);
+      const signIndicatesRefund =
+        creditCardHasMixedSigns &&
+        ((creditCardPurchasesArePositive && draft.signConfidence === 'explicit_negative') ||
+          (!creditCardPurchasesArePositive && draft.signConfidence === 'explicit_positive'));
+
+      if (descIsPaymentOrRefund || signIndicatesRefund) {
+        type = 'income';
+        isCardPaymentLine = true;
+      } else {
+        type = 'expense';
+      }
+    } else {
+      // Bank statement mode: distinguish money in (income) vs money out (expense)
+      if (draft.signConfidence === 'explicit_negative') {
+        type = 'expense';
+      } else if (draft.signConfidence === 'explicit_positive') {
+        type = 'income';
+      } else {
+        // Unsigned number in bank statement
+        const matchesIncome = STRONG_INCOME_PHRASES.some((kw) => normDesc.includes(kw));
+        const matchesExpense = STRONG_EXPENSE_PHRASES.some((kw) => normDesc.includes(kw));
+
+        if (hasExplicitNegativeInBank) {
+          // Bank format marks debits with '-' or 'D', so unsigned rows are normally credits—
+          // unless the description explicitly states an outflow action (in case a '-' was lost during PDF copy).
+          if (matchesExpense && !matchesIncome) {
+            type = 'expense';
+          } else {
+            type = 'income';
+          }
+        } else {
+          // Entire document has unsigned positive numbers: classify strictly by description keywords.
+          // Default ambiguous rows to 'expense' rather than inflating 'Receitas'.
+          if (matchesIncome && !matchesExpense) {
+            type = 'income';
+          } else {
+            type = 'expense';
+          }
+        }
+      }
+    }
+
+    return {
+      tempId: `${batchId}_${index}_${draft.date}_${Math.abs(draft.signedCents)}`,
+      selected: !isCardPaymentLine,
+      date: draft.date,
+      description: cleanDesc,
+      amountCents: Math.abs(draft.signedCents),
+      type,
+      categoryId: suggestCategoryId(cleanDesc, type, categories),
+      status: 'paid',
+      notes: mode === 'credit_card' ? 'Importado de fatura' : 'Importado de extrato',
+      isPossibleDuplicate: false,
+      isCreditCardPaymentLine: isCardPaymentLine,
+    };
+  });
+}
+
+const OFX_DEBIT_TYPES = new Set([
+  'DEBIT',
+  'PAYMENT',
+  'POS',
+  'ATM',
+  'FEE',
+  'SRVCHG',
+  'CHECK',
+  'DIRECTDEBIT',
+  'REPEATPMT',
+]);
+
+const OFX_CREDIT_TYPES = new Set(['CREDIT', 'DEP', 'DIRECTDEP', 'DIV', 'INT']);
+
+function parseOFXDrafts(
+  rawText: string,
   redaction: RedactionSummary,
   extraHolderName?: string
-): ImportedTransactionCandidate[] {
-  // Strip sensitive OFX account/bank/card header tags immediately before parsing transactions
+): { drafts: DraftCandidate[]; ignoredBalanceLineCount: number } {
   const sensitiveTagPattern =
     /<(BANKID|BRANCHID|ACCTID|CARDID|USERID|FID|ORG|ROUTINGNUM|SSN|TAXID)>[^<\n\r]*(?:<\/\1>)?/gi;
   const sanitizedOfx = rawText.replace(sensitiveTagPattern, () => {
@@ -485,9 +830,10 @@ function parseOFXContent(
   });
 
   const blocks = sanitizedOfx.split(/<STMTTRN>/i).slice(1);
-  const items: ImportedTransactionCandidate[] = [];
+  const drafts: DraftCandidate[] = [];
+  let ignoredBalanceLineCount = 0;
 
-  blocks.forEach((block, idx) => {
+  blocks.forEach((block) => {
     const getTag = (tag: string): string => {
       const m = block.match(new RegExp(`<${tag}>([^<\\r\\n]+)`, 'i'));
       return m ? m[1].trim() : '';
@@ -500,19 +846,41 @@ function parseOFXContent(
     const trnType = getTag('TRNTYPE').toUpperCase();
 
     const date = parseFlexibleDate(dtRaw);
-    let signedCents = parseSignedAmountCents(amtRaw);
-    if (!date || signedCents === null) return;
+    const parsedAmt = parseSignedAmountWithConfidence(amtRaw);
+    if (!date || !parsedAmt) return;
 
-    if (trnType === 'DEBIT' && signedCents > 0) {
-      signedCents = -signedCents;
+    let signedCents = parsedAmt.signedCents;
+    let confidence: SignConfidence =
+      parsedAmt.confidence !== 'unsigned'
+        ? parsedAmt.confidence
+        : signedCents < 0
+          ? 'explicit_negative'
+          : 'explicit_positive';
+
+    if (OFX_DEBIT_TYPES.has(trnType)) {
+      signedCents = -Math.abs(signedCents);
+      confidence = 'explicit_negative';
+    } else if (OFX_CREDIT_TYPES.has(trnType) && signedCents > 0) {
+      confidence = 'explicit_positive';
     }
 
     const rawDesc = [name, memo].filter(Boolean).join(' - ') || 'Movimentação OFX';
     const cleanDesc = redactInlinePII(rawDesc, redaction, extraHolderName);
-    items.push(makeCandidate(idx, date, cleanDesc, signedCents, mode, categories));
+
+    if (isNonMovementBalanceOrSummaryLine(cleanDesc)) {
+      ignoredBalanceLineCount += 1;
+      return;
+    }
+
+    drafts.push({
+      date,
+      description: cleanDesc,
+      signedCents,
+      signConfidence: confidence,
+    });
   });
 
-  return items;
+  return { drafts, ignoredBalanceLineCount };
 }
 
 function splitDelimitedRow(line: string, delimiter: string): string[] {
@@ -550,81 +918,151 @@ function detectCSVDelimiter(lines: string[]): string {
   return ',';
 }
 
-function parseCSVLines(
-  cleanLines: string[],
-  mode: StatementImportMode,
-  categories: Category[]
-): ImportedTransactionCandidate[] {
-  if (cleanLines.length === 0) return [];
+function parseCSVDrafts(cleanLines: string[]): {
+  drafts: DraftCandidate[];
+  ignoredBalanceLineCount: number;
+} {
+  if (cleanLines.length === 0) return { drafts: [], ignoredBalanceLineCount: 0 };
   const delimiter = detectCSVDelimiter(cleanLines);
 
-  // Locate header row if present
   let headerIdx = -1;
   let dateCol = -1;
   let descCol = -1;
   let amountCol = -1;
+  let creditCol = -1;
+  let debitCol = -1;
   let typeCol = -1;
+  let balanceCol = -1;
 
   for (let i = 0; i < Math.min(10, cleanLines.length); i++) {
-    const cols = splitDelimitedRow(cleanLines[i], delimiter).map((c) =>
-      c
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
+    const cols = splitDelimitedRow(cleanLines[i], delimiter).map((c) => normalizeForMatch(c));
+
+    const dIdx = cols.findIndex(
+      (c) =>
+        /^(data|date|dt|dia|vencimento|lancamento|data\s+lancamento|data\s+movimento|data\s+compra)$/.test(c) ||
+        c.includes('data')
     );
-    const dIdx = cols.findIndex((c) => /^(data|date|dt|dia|vencimento|lancamento)$/.test(c) || c.includes('data'));
-    const vIdx = cols.findIndex((c) =>
-      /(valor|amount|quantia|montante|preco|total)/.test(c)
+    const balIdx = cols.findIndex((c) => /(saldo|balance)/.test(c));
+    const credIdx = cols.findIndex(
+      (c, idx) => idx !== balIdx && /(credito|entrada|receita|credit|inflow)/.test(c)
     );
-    const tIdx = cols.findIndex((c) =>
-      /(descri|historic|estabelecimento|title|titulo|memo|nome|lancamento|detalhe)/.test(c)
+    const debIdx = cols.findIndex(
+      (c, idx) => idx !== balIdx && /(debito|saida|despesa|debit|outflow)/.test(c)
+    );
+    const vIdx = cols.findIndex(
+      (c, idx) => idx !== balIdx && /(valor|amount|quantia|montante|preco|total)/.test(c)
+    );
+    const tIdx = cols.findIndex(
+      (c, idx) =>
+        idx !== dIdx &&
+        idx !== vIdx &&
+        idx !== credIdx &&
+        idx !== debIdx &&
+        idx !== balIdx &&
+        /(descri|historic|estabelecimento|title|titulo|memo|nome|lancamento|detalhe)/.test(c)
+    );
+    const typIdx = cols.findIndex((c) =>
+      /^(tipo|type|d\/c|dc|natureza|operacao|movimento|movimentacao|sentido)$/.test(c)
     );
 
-    if (dIdx !== -1 && vIdx !== -1) {
+    if (dIdx !== -1 && (vIdx !== -1 || credIdx !== -1 || debIdx !== -1)) {
       headerIdx = i;
       dateCol = dIdx;
       amountCol = vIdx;
-      descCol = tIdx !== -1 && tIdx !== dIdx && tIdx !== vIdx ? tIdx : -1;
-      typeCol = cols.findIndex((c) => /^(tipo|type|d\/c|natureza)$/.test(c));
+      creditCol = credIdx;
+      debitCol = debIdx;
+      descCol = tIdx;
+      typeCol = typIdx;
+      balanceCol = balIdx;
       break;
     }
   }
 
   const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
-  const items: ImportedTransactionCandidate[] = [];
+  const drafts: DraftCandidate[] = [];
+  let ignoredBalanceLineCount = 0;
 
   for (let i = startRow; i < cleanLines.length; i++) {
     const cols = splitDelimitedRow(cleanLines[i], delimiter);
     if (cols.length < 2) continue;
 
     let date: string | null = null;
-    let amountCents: number | null = null;
+    let signedCents: number | null = null;
+    let signConfidence: SignConfidence = 'unsigned';
     let desc = '';
 
     if (headerIdx >= 0) {
       date = parseFlexibleDate(cols[dateCol] ?? '');
-      amountCents = parseSignedAmountCents(cols[amountCol] ?? '');
-      if (typeCol >= 0 && amountCents !== null) {
-        const tVal = (cols[typeCol] ?? '').toLowerCase();
-        if (
-          (tVal.startsWith('d') || tVal.includes('desp') || tVal.includes('saíd') || tVal.includes('said')) &&
-          amountCents > 0
-        ) {
-          amountCents = -amountCents;
+
+      if (creditCol >= 0 || debitCol >= 0) {
+        const debParsed = debitCol >= 0 ? parseSignedAmountWithConfidence(cols[debitCol] ?? '') : null;
+        const credParsed = creditCol >= 0 ? parseSignedAmountWithConfidence(cols[creditCol] ?? '') : null;
+
+        if (debParsed && (!credParsed || Math.abs(debParsed.signedCents) > 0)) {
+          signedCents = -Math.abs(debParsed.signedCents);
+          signConfidence = 'explicit_negative';
+        } else if (credParsed) {
+          signedCents = Math.abs(credParsed.signedCents);
+          signConfidence = 'explicit_positive';
         }
       }
+
+      if (signedCents === null && amountCol >= 0) {
+        const amtParsed = parseSignedAmountWithConfidence(cols[amountCol] ?? '');
+        if (amtParsed) {
+          signedCents = amtParsed.signedCents;
+          signConfidence = amtParsed.confidence;
+        }
+      }
+
+      if (typeCol >= 0 && signedCents !== null) {
+        const tVal = normalizeForMatch(cols[typeCol] ?? '');
+        if (
+          tVal === 'd' ||
+          tVal === '-' ||
+          tVal.startsWith('deb') ||
+          tVal.includes('desp') ||
+          tVal.includes('said') ||
+          tVal.includes('pag') ||
+          tVal.includes('compra') ||
+          tVal.includes('retir')
+        ) {
+          signedCents = -Math.abs(signedCents);
+          signConfidence = 'explicit_negative';
+        } else if (
+          tVal === 'c' ||
+          tVal === '+' ||
+          tVal.startsWith('cred') ||
+          tVal.includes('receit') ||
+          tVal.includes('entr') ||
+          tVal.includes('depos')
+        ) {
+          signedCents = Math.abs(signedCents);
+          signConfidence = 'explicit_positive';
+        }
+      }
+
       if (descCol >= 0) {
         desc = cols[descCol] ?? '';
       } else {
         desc = cols
-          .filter((_, idx) => idx !== dateCol && idx !== amountCol && idx !== typeCol)
+          .filter(
+            (_, idx) =>
+              idx !== dateCol &&
+              idx !== amountCol &&
+              idx !== creditCol &&
+              idx !== debitCol &&
+              idx !== typeCol &&
+              idx !== balanceCol
+          )
           .join(' ')
           .trim();
       }
     } else {
-      // Heuristic column detection per row
       let foundDateIdx = -1;
       let foundAmtIdx = -1;
+      let foundTypeIdx = -1;
+
       for (let c = 0; c < cols.length; c++) {
         if (foundDateIdx === -1) {
           const d = parseFlexibleDate(cols[c]);
@@ -635,35 +1073,78 @@ function parseCSVLines(
           }
         }
         if (foundAmtIdx === -1) {
-          const a = parseSignedAmountCents(cols[c]);
+          const a = parseSignedAmountWithConfidence(cols[c]);
           if (a !== null) {
-            amountCents = a;
+            signedCents = a.signedCents;
+            signConfidence = a.confidence;
             foundAmtIdx = c;
+            continue;
+          }
+        }
+        if (foundTypeIdx === -1) {
+          const tVal = normalizeForMatch(cols[c]);
+          if (tVal === 'd' || tVal === 'c' || tVal === 'debito' || tVal === 'credito') {
+            foundTypeIdx = c;
           }
         }
       }
+
+      if (foundTypeIdx !== -1 && signedCents !== null) {
+        const tVal = normalizeForMatch(cols[foundTypeIdx]);
+        if (tVal === 'd' || tVal === 'debito') {
+          signedCents = -Math.abs(signedCents);
+          signConfidence = 'explicit_negative';
+        } else if (tVal === 'c' || tVal === 'credito') {
+          signedCents = Math.abs(signedCents);
+          signConfidence = 'explicit_positive';
+        }
+      }
+
       desc = cols
-        .filter((_, idx) => idx !== foundDateIdx && idx !== foundAmtIdx)
+        .filter(
+          (_, idx) =>
+            idx !== foundDateIdx &&
+            idx !== foundAmtIdx &&
+            idx !== foundTypeIdx
+        )
         .join(' ')
         .trim();
     }
 
-    if (!date || amountCents === null) continue;
-    items.push(makeCandidate(items.length, date, desc, amountCents, mode, categories));
+    if (isNonMovementBalanceOrSummaryLine(desc, cleanLines[i])) {
+      ignoredBalanceLineCount += 1;
+      continue;
+    }
+
+    if (!date || signedCents === null) continue;
+    drafts.push({ date, description: desc, signedCents, signConfidence });
   }
 
-  return items;
+  return { drafts, ignoredBalanceLineCount };
 }
 
-function parseFreeTextLines(
-  cleanLines: string[],
-  mode: StatementImportMode,
-  categories: Category[]
-): ImportedTransactionCandidate[] {
-  const items: ImportedTransactionCandidate[] = [];
+const DATE_TOKEN_SRC =
+  '\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|\\d{1,2}\\s+(?:de\\s+)?(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:\\s+(?:de\\s+)?\\d{4})?';
+
+const AMOUNT_TOKEN_SRC =
+  '(?:[+\\-\\u2212\\u2013\\u2014]\\s*)?(?:R\\$\\s*)?(?:[+\\-\\u2212\\u2013\\u2014]\\s*)?\\(?\\d[\\d.]*,\\d{2}\\)?(?:\\s*(?:[DC]|\\([+-]\\)|[+-]))?|(?:[+\\-\\u2212\\u2013\\u2014]\\s*)?(?:R\\$\\s*)?(?:[+\\-\\u2212\\u2013\\u2014]\\s*)?\\d+\\.\\d{2}(?:\\s*(?:[DC]|\\([+-]\\)|[+-]))?';
+
+const FREE_TEXT_LINE_REGEX = new RegExp(
+  `^\\s*(${DATE_TOKEN_SRC})\\s+(.+?)\\s+(${AMOUNT_TOKEN_SRC})(?:\\s+(${AMOUNT_TOKEN_SRC}))?\\s*$`,
+  'i'
+);
+
+const STANDALONE_AMOUNT_REGEX = new RegExp(`^\\s*(${AMOUNT_TOKEN_SRC})\\s*$`, 'i');
+const DATE_START_NO_AMOUNT_REGEX = new RegExp(`^\\s*(${DATE_TOKEN_SRC})\\s+(.+?)\\s*$`, 'i');
+
+function parseFreeTextDrafts(cleanLines: string[]): {
+  drafts: DraftCandidate[];
+  ignoredBalanceLineCount: number;
+} {
+  const drafts: DraftCandidate[] = [];
+  let ignoredBalanceLineCount = 0;
   const fallbackYear = Number.parseInt(getTodayDateStr().slice(0, 4), 10);
 
-  // Check if the document mentions a reference year in header/lines
   let detectedYear = fallbackYear;
   for (const line of cleanLines.slice(0, 15)) {
     const ym = line.match(/\b(20\d{2})\b/);
@@ -673,19 +1154,58 @@ function parseFreeTextLines(
     }
   }
 
-  const lineRegex =
-    /^\s*(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{1,2}\s+(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:\s+\d{4})?)\s+(.+?)\s+((?:R\$\s*)?[+-]?\(?\d[\d.]*,\d{2}\)?(?:\s*[DC])?|(?:R\$\s*)?[+-]?\d+\.\d{2})\s*$/i;
-
-  for (const line of cleanLines) {
-    const match = line.match(lineRegex);
-    if (!match) continue;
-    const date = parseFlexibleDate(match[1], detectedYear);
-    const amountCents = parseSignedAmountCents(match[3]);
-    if (!date || amountCents === null) continue;
-    items.push(makeCandidate(items.length, date, match[2], amountCents, mode, categories));
+  // Merge wrapped two-line PDF entries: "<DATE> <DESC>" followed by "<AMOUNT>"
+  const mergedLines: string[] = [];
+  for (let i = 0; i < cleanLines.length; i++) {
+    const cur = cleanLines[i];
+    const next = cleanLines[i + 1];
+    if (
+      next &&
+      !FREE_TEXT_LINE_REGEX.test(cur) &&
+      DATE_START_NO_AMOUNT_REGEX.test(cur) &&
+      STANDALONE_AMOUNT_REGEX.test(next)
+    ) {
+      mergedLines.push(`${cur} ${next}`);
+      i += 1;
+    } else {
+      mergedLines.push(cur);
+    }
   }
 
-  return items;
+  for (const line of mergedLines) {
+    const match = line.match(FREE_TEXT_LINE_REGEX);
+    if (!match) {
+      // Count standalone balance lines without dates (e.g. "Saldo do dia R$ 1.500,00") if they have an amount
+      if (
+        isNonMovementBalanceOrSummaryLine('', line) &&
+        /(?:R\$\s*)?\d[\d.]*,\d{2}|\b\d+\.\d{2}\b/.test(line)
+      ) {
+        ignoredBalanceLineCount += 1;
+      }
+      continue;
+    }
+
+    const date = parseFlexibleDate(match[1], detectedYear);
+    const desc = match[2].trim();
+
+    if (isNonMovementBalanceOrSummaryLine(desc, line)) {
+      ignoredBalanceLineCount += 1;
+      continue;
+    }
+
+    // match[3] is the transaction amount; match[4] (when present) is the trailing running balance column
+    const amtParsed = parseSignedAmountWithConfidence(match[3]);
+    if (!date || !amtParsed) continue;
+
+    drafts.push({
+      date,
+      description: desc,
+      signedCents: amtParsed.signedCents,
+      signConfidence: amtParsed.confidence,
+    });
+  }
+
+  return { drafts, ignoredBalanceLineCount };
 }
 
 async function extractTextFromPDF(file: File): Promise<string> {
@@ -705,21 +1225,33 @@ async function extractTextFromPDF(file: File): Promise<string> {
     for (let p = 1; p <= pdf.numPages; p++) {
       const page = await pdf.getPage(p);
       const textContent = await page.getTextContent();
-      const rows = new Map<number, Array<{ x: number; text: string }>>();
+      const rawItems: Array<{ x: number; y: number; text: string }> = [];
 
       for (const item of textContent.items) {
         if (!('str' in item) || !item.str.trim()) continue;
-        const y = Math.round(item.transform[5] / 4) * 4;
-        const x = item.transform[4];
-        const row = rows.get(y) ?? [];
-        row.push({ x, text: item.str });
-        rows.set(y, row);
+        rawItems.push({
+          x: item.transform[4],
+          y: item.transform[5],
+          text: item.str,
+        });
       }
 
-      const sortedYs = Array.from(rows.keys()).sort((a, b) => b - a);
-      for (const y of sortedYs) {
-        const cells = rows.get(y)!.sort((a, b) => a.x - b.x);
-        pageTexts.push(cells.map((c) => c.text).join(' ').replace(/\s{2,}/g, ' ').trim());
+      // Sort top-to-bottom then cluster items within 3pt vertical tolerance onto the same row
+      rawItems.sort((a, b) => b.y - a.y || a.x - b.x);
+      const rows: Array<{ y: number; cells: Array<{ x: number; text: string }> }> = [];
+
+      for (const item of rawItems) {
+        const lastRow = rows[rows.length - 1];
+        if (lastRow && Math.abs(lastRow.y - item.y) <= 3.2) {
+          lastRow.cells.push({ x: item.x, text: item.text });
+        } else {
+          rows.push({ y: item.y, cells: [{ x: item.x, text: item.text }] });
+        }
+      }
+
+      for (const row of rows) {
+        row.cells.sort((a, b) => a.x - b.x);
+        pageTexts.push(row.cells.map((c) => c.text).join(' ').replace(/\s{2,}/g, ' ').trim());
       }
     }
   } finally {
@@ -743,9 +1275,11 @@ export function parseStatementText(
   const redaction = emptyRedaction();
   const warnings: string[] = [];
   const lowerName = (options.fileName ?? '').toLowerCase();
+  const batchId = `imp_${Date.now().toString(36)}`;
 
   let detectedFormat: StatementParseResult['detectedFormat'] = 'text';
-  let items: ImportedTransactionCandidate[] = [];
+  let drafts: DraftCandidate[] = [];
+  let ignoredBalanceLineCount = 0;
 
   const looksLikeOFX =
     lowerName.endsWith('.ofx') ||
@@ -754,13 +1288,9 @@ export function parseStatementText(
 
   if (looksLikeOFX) {
     detectedFormat = 'ofx';
-    items = parseOFXContent(
-      rawText,
-      options.mode,
-      options.categories,
-      redaction,
-      options.holderNameToStrip
-    );
+    const ofxRes = parseOFXDrafts(rawText, redaction, options.holderNameToStrip);
+    drafts = ofxRes.drafts;
+    ignoredBalanceLineCount = ofxRes.ignoredBalanceLineCount;
   } else {
     const cleanLines = preprocessAndSanitizeLines(
       rawText,
@@ -775,22 +1305,38 @@ export function parseStatementText(
 
     if (looksLikeCSV) {
       detectedFormat = 'csv';
-      items = parseCSVLines(cleanLines, options.mode, options.categories);
-      if (items.length === 0) {
-        items = parseFreeTextLines(cleanLines, options.mode, options.categories);
+      const csvRes = parseCSVDrafts(cleanLines);
+      drafts = csvRes.drafts;
+      ignoredBalanceLineCount = csvRes.ignoredBalanceLineCount;
+      if (drafts.length === 0) {
+        const textRes = parseFreeTextDrafts(cleanLines);
+        drafts = textRes.drafts;
+        ignoredBalanceLineCount = Math.max(
+          ignoredBalanceLineCount,
+          textRes.ignoredBalanceLineCount
+        );
       }
     } else {
       detectedFormat = lowerName.endsWith('.pdf') ? 'pdf' : 'text';
-      items = parseFreeTextLines(cleanLines, options.mode, options.categories);
-      if (items.length === 0) {
-        items = parseCSVLines(cleanLines, options.mode, options.categories);
+      const textRes = parseFreeTextDrafts(cleanLines);
+      drafts = textRes.drafts;
+      ignoredBalanceLineCount = textRes.ignoredBalanceLineCount;
+      if (drafts.length === 0) {
+        const csvRes = parseCSVDrafts(cleanLines);
+        drafts = csvRes.drafts;
+        ignoredBalanceLineCount = Math.max(
+          ignoredBalanceLineCount,
+          csvRes.ignoredBalanceLineCount
+        );
       }
     }
   }
 
+  let items = classifyDrafts(drafts, options.mode, options.categories, batchId);
+
   if (items.length === 0) {
     warnings.push(
-      'Não foi possível identificar lançamentos com data e valor neste conteúdo. Verifique se o arquivo é CSV, OFX, PDF com texto selecionável ou cole as linhas do extrato.'
+      'Não foi possível identificar movimentações financeiras com data e valor neste conteúdo. Linhas de saldo (como "Saldo do dia") são ignoradas automaticamente. Verifique se o arquivo é CSV, OFX, PDF com texto selecionável ou cole as linhas do extrato.'
     );
   }
 
@@ -802,6 +1348,7 @@ export function parseStatementText(
     detectedFormat,
     items,
     redaction,
+    ignoredBalanceLineCount,
     warnings,
   };
 }

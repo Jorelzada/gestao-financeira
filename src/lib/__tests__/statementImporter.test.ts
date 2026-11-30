@@ -277,4 +277,102 @@ describe('statementImporter — PII Sanitization & Parsing', () => {
     const rechecked = markDuplicateCandidates(parsed.items, []);
     expect(rechecked.every((item) => !item.isPossibleDuplicate)).toBe(true);
   });
+
+  it('ignores "Saldo do dia" and summary lines while separating money in, money out, and card bill payments', () => {
+    const bankText = [
+      'Extrato Bancario 2026',
+      '09/11/2026 Saldo Anterior 1.000,00',
+      '10/11/2026 PIX RECEBIDO CLIENTE 500,00 1.500,00',
+      '10/11/2026 Saldo do dia 1.500,00',
+      '11/11/2026 Supermercado Central -220,50 1.279,50',
+      '11/11/2026 Pagamento de fatura Cartao R$ -450,00 829,50',
+      '11/11/2026 Compra no Debito Padaria 35,00D',
+      '11/11/2026 Deposito em Conta 200,00C',
+      '11/11/2026 Saldo Disponivel 994,50',
+    ].join('\n');
+
+    const res = parseStatementText(bankText, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'extrato.txt',
+    });
+
+    expect(res.ignoredBalanceLineCount).toBe(3);
+    expect(res.items).toHaveLength(5);
+
+    expect(res.items[0]).toMatchObject({
+      description: 'PIX RECEBIDO CLIENTE',
+      amountCents: 50000,
+      type: 'income',
+    });
+    expect(res.items[1]).toMatchObject({
+      description: 'Supermercado Central',
+      amountCents: 22050,
+      type: 'expense',
+    });
+    expect(res.items[2]).toMatchObject({
+      description: 'Pagamento de fatura Cartao',
+      amountCents: 45000,
+      type: 'expense',
+    });
+    expect(res.items[3]).toMatchObject({
+      description: 'Compra no Debito Padaria',
+      amountCents: 3500,
+      type: 'expense',
+    });
+    expect(res.items[4]).toMatchObject({
+      description: 'Deposito em Conta',
+      amountCents: 20000,
+      type: 'income',
+    });
+  });
+
+  it('classifies unsigned bank statement rows by description keywords and skips Saldo do dia in CSV with Credito/Debito/Saldo columns', () => {
+    const csv = [
+      'Data;Historico;Credito;Debito;Saldo',
+      '10/11/2026;Saldo Anterior;;;1.000,00',
+      '10/11/2026;Salario Mensal;3.500,00;;4.500,00',
+      '10/11/2026;Saldo do dia;;;4.500,00',
+      '11/11/2026;Boleto Energia;;180,00;4.320,00',
+      '12/11/2026;Pagamento de Fatura Cartao;;950,00;3.370,00',
+    ].join('\n');
+
+    const csvRes = parseStatementText(csv, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'banco.csv',
+    });
+
+    expect(csvRes.ignoredBalanceLineCount).toBe(2);
+    expect(csvRes.items).toHaveLength(3);
+    expect(csvRes.items.map((i) => ({ desc: i.description, type: i.type, cents: i.amountCents }))).toEqual([
+      { desc: 'Salario Mensal', type: 'income', cents: 350000 },
+      { desc: 'Boleto Energia', type: 'expense', cents: 18000 },
+      { desc: 'Pagamento de Fatura Cartao', type: 'expense', cents: 95000 },
+    ]);
+
+    // Unsigned PDF/text statement (no minus signs anywhere in the text)
+    const unsignedText = [
+      '10/11/2026 SALARIO EMPRESA 3.500,00 4.500,00',
+      '10/11/2026 SALDO DO DIA 4.500,00',
+      '11/11/2026 PIX ENVIADO PADARIA 35,00 4.465,00',
+      '11/11/2026 PIX RECEBIDO MARIA 150,00 4.615,00',
+      '11/11/2026 PAGAMENTO FATURA 600,00 4.015,00',
+    ].join('\n');
+
+    const unsignedRes = parseStatementText(unsignedText, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'extrato.pdf',
+    });
+
+    expect(unsignedRes.ignoredBalanceLineCount).toBe(1);
+    expect(unsignedRes.items.map((i) => ({ desc: i.description, type: i.type, cents: i.amountCents }))).toEqual([
+      { desc: 'SALARIO EMPRESA', type: 'income', cents: 350000 },
+      { desc: 'PIX ENVIADO PADARIA', type: 'expense', cents: 3500 },
+      { desc: 'PIX RECEBIDO MARIA', type: 'income', cents: 15000 },
+      { desc: 'PAGAMENTO FATURA', type: 'expense', cents: 60000 },
+    ]);
+  });
 });
+
