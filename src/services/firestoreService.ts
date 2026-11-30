@@ -16,6 +16,8 @@ import {
   addMonthsToDate,
   buildRecurrenceDateStr,
   computeInvoiceMonth,
+  DEFAULT_BUSINESS_PROFILE_ID,
+  DEFAULT_PERSONAL_PROFILE_ID,
   getCurrentMonthKey,
   getDateForInvoiceMonth,
   getTodayDateStr,
@@ -24,9 +26,11 @@ import {
   shiftMonth,
   splitInstallmentsInCents,
 } from '../lib/financeMath';
+import { sanitizeAppearance } from '../lib/appearance';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type {
   AccountType,
+  AppearanceSettings,
   AssetCategory,
   AssetLiquidity,
   CardInvoiceSummary,
@@ -34,6 +38,7 @@ import type {
   Debt,
   Goal,
   PaymentMethod,
+  ProfileKind,
   Recurrence,
   RecurrenceFrequency,
   ThemeMode,
@@ -60,6 +65,13 @@ function clampInt(value: number, min: number, max: number): number {
 
 function safeColor(color: string, fallback = '#2563EB'): string {
   return /^#[0-9a-fA-F]{6}$/.test(color) ? color : fallback;
+}
+
+function safeProfileId(profileId?: string): string {
+  if (typeof profileId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(profileId.trim())) {
+    return profileId.trim();
+  }
+  return DEFAULT_PERSONAL_PROFILE_ID;
 }
 
 async function batchDeleteRefs(refs: DocumentReference[]): Promise<void> {
@@ -93,6 +105,33 @@ const DEFAULT_CATEGORIES: Array<{
   { name: 'Outros', type: 'expense', color: '#64748B', icon: 'Tag' },
 ];
 
+async function ensureDefaultProfiles(userId: string): Promise<boolean> {
+  const existingProfiles = await getDocs(
+    query(collection(db, 'users', userId, 'profiles'), where('userId', '==', userId))
+  );
+  if (!existingProfiles.empty) return false;
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', userId, 'profiles', DEFAULT_PERSONAL_PROFILE_ID), {
+    userId,
+    name: 'Pessoal',
+    kind: 'personal',
+    color: '#2563EB',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, 'users', userId, 'profiles', DEFAULT_BUSINESS_PROFILE_ID), {
+    userId,
+    name: 'Profissional',
+    kind: 'business',
+    color: '#059669',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
+  return true;
+}
+
 export async function ensureUserWorkspace(
   userId: string,
   displayAlias: string,
@@ -104,7 +143,10 @@ export async function ensureUserWorkspace(
     const snap = await getDoc(userRef);
     if (snap.exists()) {
       const data = snap.data();
-      if (data?.seededDefaults) return;
+      if (data?.seededDefaults) {
+        await ensureDefaultProfiles(userId);
+        return;
+      }
     }
 
     const batch = writeBatch(db);
@@ -115,6 +157,7 @@ export async function ensureUserWorkspace(
         theme: preferredTheme,
         currency: 'BRL',
         seededDefaults: true,
+        activeProfileScope: 'all',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -125,7 +168,29 @@ export async function ensureUserWorkspace(
       });
     }
 
-    // Seed clean structural categories and an initial zero-balance wallet account
+    const existingProfiles = await getDocs(
+      query(collection(db, 'users', userId, 'profiles'), where('userId', '==', userId))
+    );
+    if (existingProfiles.empty) {
+      batch.set(doc(db, 'users', userId, 'profiles', DEFAULT_PERSONAL_PROFILE_ID), {
+        userId,
+        name: 'Pessoal',
+        kind: 'personal',
+        color: '#2563EB',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'users', userId, 'profiles', DEFAULT_BUSINESS_PROFILE_ID), {
+        userId,
+        name: 'Profissional',
+        kind: 'business',
+        color: '#059669',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    // Seed clean structural categories and initial zero-balance accounts
     const existingCats = await getDocs(
       query(collection(db, 'users', userId, 'categories'), where('userId', '==', userId))
     );
@@ -148,14 +213,29 @@ export async function ensureUserWorkspace(
       query(collection(db, 'users', userId, 'accounts'), where('userId', '==', userId))
     );
     if (existingAccs.empty) {
-      const accId = newId('acc');
-      batch.set(doc(db, 'users', userId, 'accounts', accId), {
+      const personalAccId = newId('acc');
+      batch.set(doc(db, 'users', userId, 'accounts', personalAccId), {
         userId,
+        profileId: DEFAULT_PERSONAL_PROFILE_ID,
         name: 'Conta Principal',
         institution: 'Carteira',
         type: 'checking',
         initialBalanceCents: 0,
         color: '#2563EB',
+        archived: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      const businessAccId = newId('acc');
+      batch.set(doc(db, 'users', userId, 'accounts', businessAccId), {
+        userId,
+        profileId: DEFAULT_BUSINESS_PROFILE_ID,
+        name: 'Caixa Profissional',
+        institution: 'Negócios',
+        type: 'checking',
+        initialBalanceCents: 0,
+        color: '#059669',
         archived: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -180,6 +260,46 @@ export async function updateUserTheme(userId: string, theme: ThemeMode): Promise
   }
 }
 
+export async function updateUserAppearance(
+  userId: string,
+  appearance: AppearanceSettings,
+  theme?: ThemeMode
+): Promise<void> {
+  const path = `users/${userId}`;
+  const cleanAppearance = sanitizeAppearance(appearance);
+  try {
+    const payload: Record<string, unknown> = {
+      appearance: cleanAppearance,
+      updatedAt: serverTimestamp(),
+    };
+    if (theme === 'light' || theme === 'dark') {
+      payload.theme = theme;
+    }
+    await updateDoc(doc(db, 'users', userId), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateUserActiveProfileScope(
+  userId: string,
+  scope: string
+): Promise<void> {
+  const path = `users/${userId}`;
+  const safeScope =
+    scope === 'all' || /^[a-zA-Z0-9_-]{1,128}$/.test(scope.trim())
+      ? scope.trim()
+      : 'all';
+  try {
+    await updateDoc(doc(db, 'users', userId), {
+      activeProfileScope: safeScope,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
 export async function updateUserProfileAlias(
   userId: string,
   displayAlias: string,
@@ -197,10 +317,68 @@ export async function updateUserProfileAlias(
   }
 }
 
+// --- Finance Profiles (Personal / Professional / Custom) ---
+export async function createFinanceProfile(
+  userId: string,
+  input: {
+    name: string;
+    kind: ProfileKind;
+    color: string;
+  }
+): Promise<string> {
+  const id = newId('prof');
+  const path = `users/${userId}/profiles/${id}`;
+  try {
+    await setDoc(doc(db, 'users', userId, 'profiles', id), {
+      userId,
+      name: clampStr(input.name, 40) || 'Novo Perfil',
+      kind: input.kind,
+      color: safeColor(input.color),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateFinanceProfile(
+  userId: string,
+  profileId: string,
+  input: {
+    name: string;
+    kind: ProfileKind;
+    color: string;
+  }
+): Promise<void> {
+  const path = `users/${userId}/profiles/${profileId}`;
+  try {
+    await updateDoc(doc(db, 'users', userId, 'profiles', profileId), {
+      name: clampStr(input.name, 40) || 'Perfil',
+      kind: input.kind,
+      color: safeColor(input.color),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteFinanceProfile(userId: string, profileId: string): Promise<void> {
+  const path = `users/${userId}/profiles/${profileId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'profiles', profileId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 // --- Accounts ---
 export async function createAccount(
   userId: string,
   input: {
+    profileId?: string;
     name: string;
     institution: string;
     type: AccountType;
@@ -213,6 +391,7 @@ export async function createAccount(
   try {
     await setDoc(doc(db, 'users', userId, 'accounts', id), {
       userId,
+      profileId: safeProfileId(input.profileId),
       name: clampStr(input.name, 60),
       institution: clampStr(input.institution, 60),
       type: input.type,
@@ -232,6 +411,7 @@ export async function updateAccount(
   userId: string,
   accountId: string,
   input: {
+    profileId?: string;
     name: string;
     institution: string;
     type: AccountType;
@@ -241,14 +421,18 @@ export async function updateAccount(
 ): Promise<void> {
   const path = `users/${userId}/accounts/${accountId}`;
   try {
-    await updateDoc(doc(db, 'users', userId, 'accounts', accountId), {
+    const payload: Record<string, unknown> = {
       name: clampStr(input.name, 60),
       institution: clampStr(input.institution, 60),
       type: input.type,
       initialBalanceCents: clampInt(input.initialBalanceCents, -MAX_SAFE_CENTS, MAX_SAFE_CENTS),
       color: safeColor(input.color),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (input.profileId) {
+      payload.profileId = safeProfileId(input.profileId);
+    }
+    await updateDoc(doc(db, 'users', userId, 'accounts', accountId), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -370,6 +554,7 @@ export async function deleteCategory(userId: string, categoryId: string): Promis
 export async function createCard(
   userId: string,
   input: {
+    profileId?: string;
     name: string;
     brand: string;
     limitCents: number;
@@ -383,6 +568,7 @@ export async function createCard(
   try {
     await setDoc(doc(db, 'users', userId, 'cards', id), {
       userId,
+      profileId: safeProfileId(input.profileId),
       name: clampStr(input.name, 60),
       brand: clampStr(input.brand || 'Virtual', 30),
       limitCents: clampInt(input.limitCents, 0, MAX_SAFE_CENTS),
@@ -403,6 +589,7 @@ export async function updateCard(
   userId: string,
   cardId: string,
   input: {
+    profileId?: string;
     name: string;
     brand: string;
     limitCents: number;
@@ -413,7 +600,7 @@ export async function updateCard(
 ): Promise<void> {
   const path = `users/${userId}/cards/${cardId}`;
   try {
-    await updateDoc(doc(db, 'users', userId, 'cards', cardId), {
+    const payload: Record<string, unknown> = {
       name: clampStr(input.name, 60),
       brand: clampStr(input.brand || 'Virtual', 30),
       limitCents: clampInt(input.limitCents, 0, MAX_SAFE_CENTS),
@@ -421,7 +608,11 @@ export async function updateCard(
       dueDay: clampInt(input.dueDay, 1, 28),
       color: safeColor(input.color, '#0F172A'),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (input.profileId) {
+      payload.profileId = safeProfileId(input.profileId);
+    }
+    await updateDoc(doc(db, 'users', userId, 'cards', cardId), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -487,6 +678,7 @@ export async function recordCardTotalSpend(
   const purchaseDate = getDateForInvoiceMonth(input.invoiceMonth, input.card.closingDay);
   const resolvedInvoiceMonth = computeInvoiceMonth(purchaseDate, input.card.closingDay);
   const safeDesc = clampStr(input.description || `Gasto Total — ${input.card.name}`, 120);
+  const profileId = safeProfileId(input.card.profileId);
 
   if (input.mode === 'add') {
     const id = newId('tx');
@@ -494,6 +686,7 @@ export async function recordCardTotalSpend(
     try {
       await setDoc(doc(db, 'users', userId, 'transactions', id), {
         userId,
+        profileId,
         type: 'expense',
         description: safeDesc,
         amountCents: clampInt(input.amountCents, 1, MAX_SAFE_CENTS),
@@ -537,6 +730,7 @@ export async function recordCardTotalSpend(
     const updPath = `users/${userId}/transactions/${input.existingConsolidatedTxId}`;
     try {
       await updateDoc(doc(db, 'users', userId, 'transactions', input.existingConsolidatedTxId), {
+        profileId,
         type: 'expense',
         description: safeDesc,
         amountCents: targetDelta,
@@ -561,6 +755,7 @@ export async function recordCardTotalSpend(
   try {
     await setDoc(doc(db, 'users', userId, 'transactions', id), {
       userId,
+      profileId,
       type: 'expense',
       description: safeDesc,
       amountCents: targetDelta,
@@ -588,6 +783,7 @@ export async function recordCardTotalSpend(
 export async function createTransactionOrInstallments(
   userId: string,
   input: {
+    profileId?: string;
     type: TransactionType;
     description: string;
     totalAmountCents: number;
@@ -604,6 +800,7 @@ export async function createTransactionOrInstallments(
 ): Promise<void> {
   const count = clampInt(input.installmentsCount, 1, 120);
   const path = `users/${userId}/transactions`;
+  const profileId = safeProfileId(input.profileId);
 
   try {
     const batch = writeBatch(db);
@@ -627,6 +824,7 @@ export async function createTransactionOrInstallments(
 
       batch.set(doc(db, 'users', userId, 'transactions', txId), {
         userId,
+        profileId,
         type: input.type,
         description,
         amountCents: Math.max(1, amounts[i]),
@@ -653,10 +851,75 @@ export async function createTransactionOrInstallments(
   }
 }
 
+export async function importTransactionsBatch(
+  userId: string,
+  items: Array<{
+    profileId?: string;
+    type: TransactionType;
+    description: string;
+    amountCents: number;
+    date: string;
+    categoryId: string;
+    paymentMethod: PaymentMethod;
+    accountId: string;
+    cardId: string;
+    cardClosingDay?: number;
+    status: TransactionStatus;
+    notes: string;
+  }>
+): Promise<number> {
+  if (items.length === 0) return 0;
+  const path = `users/${userId}/transactions`;
+
+  try {
+    let importedCount = 0;
+    for (let i = 0; i < items.length; i += 400) {
+      const chunk = items.slice(i, i + 400);
+      const batch = writeBatch(db);
+      for (const item of chunk) {
+        const txId = newId('tx');
+        const isCard = item.paymentMethod === 'card' && item.type === 'expense';
+        const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? item.date : getTodayDateStr();
+        const invoiceMonth = isCard
+          ? computeInvoiceMonth(safeDate, item.cardClosingDay ?? 10)
+          : '';
+
+        batch.set(doc(db, 'users', userId, 'transactions', txId), {
+          userId,
+          profileId: safeProfileId(item.profileId),
+          type: item.type,
+          description: clampStr(item.description, 120) || 'Lançamento importado',
+          amountCents: clampInt(item.amountCents, 1, MAX_SAFE_CENTS),
+          date: safeDate,
+          categoryId: item.categoryId,
+          paymentMethod: isCard ? 'card' : 'account',
+          accountId: isCard ? '' : item.accountId,
+          cardId: isCard ? item.cardId : '',
+          invoiceMonth,
+          status: isCard ? 'pending' : item.status,
+          installmentGroupId: '',
+          installmentNumber: 1,
+          totalInstallments: 1,
+          recurrenceId: '',
+          notes: clampStr(item.notes, 300),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        importedCount += 1;
+      }
+      await batch.commit();
+    }
+    return importedCount;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
 export async function updateTransaction(
   userId: string,
   transactionId: string,
   input: {
+    profileId?: string;
     type: TransactionType;
     description: string;
     amountCents: number;
@@ -676,7 +939,7 @@ export async function updateTransaction(
     ? computeInvoiceMonth(input.date, input.cardClosingDay ?? 10)
     : '';
   try {
-    await updateDoc(doc(db, 'users', userId, 'transactions', transactionId), {
+    const payload: Record<string, unknown> = {
       type: input.type,
       description: clampStr(input.description, 120),
       amountCents: clampInt(input.amountCents, 1, MAX_SAFE_CENTS),
@@ -689,7 +952,11 @@ export async function updateTransaction(
       status: input.status,
       notes: clampStr(input.notes, 300),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (input.profileId) {
+      payload.profileId = safeProfileId(input.profileId);
+    }
+    await updateDoc(doc(db, 'users', userId, 'transactions', transactionId), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -743,6 +1010,7 @@ export async function deleteInstallmentGroup(
 export async function createTransfer(
   userId: string,
   input: {
+    profileId?: string;
     fromAccountId: string;
     toAccountId: string;
     amountCents: number;
@@ -755,6 +1023,7 @@ export async function createTransfer(
   try {
     await setDoc(doc(db, 'users', userId, 'transfers', id), {
       userId,
+      profileId: safeProfileId(input.profileId),
       fromAccountId: input.fromAccountId,
       toAccountId: input.toAccountId,
       amountCents: clampInt(input.amountCents, 1, MAX_SAFE_CENTS),
@@ -773,6 +1042,7 @@ export async function updateTransfer(
   userId: string,
   transferId: string,
   input: {
+    profileId?: string;
     fromAccountId: string;
     toAccountId: string;
     amountCents: number;
@@ -782,14 +1052,18 @@ export async function updateTransfer(
 ): Promise<void> {
   const path = `users/${userId}/transfers/${transferId}`;
   try {
-    await updateDoc(doc(db, 'users', userId, 'transfers', transferId), {
+    const payload: Record<string, unknown> = {
       fromAccountId: input.fromAccountId,
       toAccountId: input.toAccountId,
       amountCents: clampInt(input.amountCents, 1, MAX_SAFE_CENTS),
       date: input.date,
       description: clampStr(input.description || 'Transferência entre contas', 120),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (input.profileId) {
+      payload.profileId = safeProfileId(input.profileId);
+    }
+    await updateDoc(doc(db, 'users', userId, 'transfers', transferId), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -868,6 +1142,7 @@ export async function revertInvoicePayment(
 export async function createRecurrence(
   userId: string,
   input: {
+    profileId?: string;
     type: TransactionType;
     description: string;
     amountCents: number;
@@ -905,11 +1180,13 @@ export async function createRecurrence(
   const lastGeneratedMonth = monthsToCreate[monthsToCreate.length - 1];
   const safeDescription = clampStr(input.description, 120);
   const safeAmountCents = clampInt(input.amountCents, 1, MAX_SAFE_CENTS);
+  const profileId = safeProfileId(input.profileId);
 
   try {
     const batch = writeBatch(db);
     batch.set(doc(db, 'users', userId, 'recurrences', id), {
       userId,
+      profileId,
       type: input.type,
       description: safeDescription,
       amountCents: safeAmountCents,
@@ -935,6 +1212,7 @@ export async function createRecurrence(
       const txId = newId('tx');
       batch.set(doc(db, 'users', userId, 'transactions', txId), {
         userId,
+        profileId,
         type: input.type,
         description: safeDescription,
         amountCents: safeAmountCents,
@@ -966,6 +1244,7 @@ export async function updateRecurrence(
   userId: string,
   recurrenceId: string,
   input: {
+    profileId?: string;
     type: TransactionType;
     description: string;
     amountCents: number;
@@ -981,7 +1260,7 @@ export async function updateRecurrence(
   const path = `users/${userId}/recurrences/${recurrenceId}`;
   const isCard = input.paymentMethod === 'card' && input.type === 'expense';
   try {
-    await updateDoc(doc(db, 'users', userId, 'recurrences', recurrenceId), {
+    const payload: Record<string, unknown> = {
       type: input.type,
       description: clampStr(input.description, 120),
       amountCents: clampInt(input.amountCents, 1, MAX_SAFE_CENTS),
@@ -993,7 +1272,11 @@ export async function updateRecurrence(
       frequency: input.frequency,
       active: input.active,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (input.profileId) {
+      payload.profileId = safeProfileId(input.profileId);
+    }
+    await updateDoc(doc(db, 'users', userId, 'recurrences', recurrenceId), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -1026,12 +1309,14 @@ export async function generateTransactionFromRecurrence(
   const status = resolveRecurrenceTransactionStatus(dateStr);
   const isCard = recurrence.paymentMethod === 'card' && recurrence.type === 'expense';
   const invoiceMonth = isCard ? computeInvoiceMonth(dateStr, cardClosingDay ?? 10) : '';
+  const profileId = safeProfileId(recurrence.profileId);
 
   try {
     const batch = writeBatch(db);
     const txId = newId('tx');
     batch.set(doc(db, 'users', userId, 'transactions', txId), {
       userId,
+      profileId,
       type: recurrence.type,
       description: recurrence.description,
       amountCents: recurrence.amountCents,
@@ -1108,6 +1393,7 @@ export async function syncRecurrencesThroughNextMonth(
       const txId = newId('tx');
       batch.set(doc(db, 'users', userId, 'transactions', txId), {
         userId,
+        profileId: safeProfileId(rec.profileId),
         type: rec.type,
         description: rec.description,
         amountCents: rec.amountCents,
@@ -1200,18 +1486,27 @@ export async function cleanupOrphanedRecords(
 // --- Budgets ---
 export async function upsertBudget(
   userId: string,
-  input: { id?: string; categoryId: string; month: string; limitCents: number }
+  input: { id?: string; profileId?: string; categoryId: string; month: string; limitCents: number }
 ): Promise<string> {
-  const id = input.id || `${input.categoryId}_${input.month}`;
+  const profileId = safeProfileId(input.profileId);
+  const id =
+    input.id ||
+    (profileId === DEFAULT_PERSONAL_PROFILE_ID
+      ? `${input.categoryId}_${input.month}`
+      : `${profileId}_${input.categoryId}_${input.month}`);
   const path = `users/${userId}/budgets/${id}`;
   try {
     if (input.id) {
-      await updateDoc(doc(db, 'users', userId, 'budgets', id), {
+      const payload: Record<string, unknown> = {
         categoryId: input.categoryId,
         month: input.month,
         limitCents: clampInt(input.limitCents, 1, MAX_SAFE_CENTS),
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (input.profileId) {
+        payload.profileId = profileId;
+      }
+      await updateDoc(doc(db, 'users', userId, 'budgets', id), payload);
     } else {
       const existingSnap = await getDoc(doc(db, 'users', userId, 'budgets', id));
       if (existingSnap.exists()) {
@@ -1222,6 +1517,7 @@ export async function upsertBudget(
       } else {
         await setDoc(doc(db, 'users', userId, 'budgets', id), {
           userId,
+          profileId,
           categoryId: input.categoryId,
           month: input.month,
           limitCents: clampInt(input.limitCents, 1, MAX_SAFE_CENTS),
@@ -1249,6 +1545,7 @@ export async function deleteBudget(userId: string, budgetId: string): Promise<vo
 export async function createGoal(
   userId: string,
   input: {
+    profileId?: string;
     name: string;
     targetCents: number;
     currentCents: number;
@@ -1263,6 +1560,7 @@ export async function createGoal(
   try {
     await setDoc(doc(db, 'users', userId, 'goals', id), {
       userId,
+      profileId: safeProfileId(input.profileId),
       name: clampStr(input.name, 80),
       targetCents,
       currentCents,
@@ -1282,6 +1580,7 @@ export async function updateGoalDetails(
   userId: string,
   goal: Goal,
   input: {
+    profileId?: string;
     name: string;
     targetCents: number;
     targetDate: string;
@@ -1298,14 +1597,18 @@ export async function updateGoalDetails(
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'users', userId, 'goals', goal.id), {
+      const payload: Record<string, unknown> = {
         name: clampStr(input.name, 80),
         targetCents,
         targetDate: input.targetDate,
         color: safeColor(input.color),
         status: goal.currentCents >= targetCents ? 'completed' : 'active',
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (input.profileId) {
+        payload.profileId = safeProfileId(input.profileId);
+      }
+      await updateDoc(doc(db, 'users', userId, 'goals', goal.id), payload);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
@@ -1351,6 +1654,7 @@ export async function deleteGoal(userId: string, goalId: string): Promise<void> 
 export async function createDebt(
   userId: string,
   input: {
+    profileId?: string;
     name: string;
     creditor: string;
     totalCents: number;
@@ -1367,6 +1671,7 @@ export async function createDebt(
   try {
     await setDoc(doc(db, 'users', userId, 'debts', id), {
       userId,
+      profileId: safeProfileId(input.profileId),
       name: clampStr(input.name, 80),
       creditor: clampStr(input.creditor, 60),
       totalCents,
@@ -1388,6 +1693,7 @@ export async function updateDebt(
   userId: string,
   debt: Debt,
   input: {
+    profileId?: string;
     name: string;
     creditor: string;
     totalCents: number;
@@ -1408,7 +1714,7 @@ export async function updateDebt(
       });
       return;
     }
-    await updateDoc(doc(db, 'users', userId, 'debts', debt.id), {
+    const payload: Record<string, unknown> = {
       name: clampStr(input.name, 80),
       creditor: clampStr(input.creditor, 60),
       totalCents: clampInt(input.totalCents, 1, MAX_SAFE_CENTS),
@@ -1418,7 +1724,11 @@ export async function updateDebt(
       dueDay: clampInt(input.dueDay, 1, 28),
       status: remainingCents === 0 ? 'paid' : 'active',
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (input.profileId) {
+      payload.profileId = safeProfileId(input.profileId);
+    }
+    await updateDoc(doc(db, 'users', userId, 'debts', debt.id), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -1460,6 +1770,7 @@ export async function registerDebtPayment(
       const txId = newId('tx');
       batch.set(doc(db, 'users', userId, 'transactions', txId), {
         userId,
+        profileId: safeProfileId(debt.profileId),
         type: 'expense',
         description: clampStr(`Amortização: ${debt.name}`, 120),
         amountCents: safePay,
@@ -1499,6 +1810,7 @@ export async function deleteDebt(userId: string, debtId: string): Promise<void> 
 export async function createAsset(
   userId: string,
   input: {
+    profileId?: string;
     name: string;
     category: AssetCategory;
     valueCents: number;
@@ -1511,6 +1823,7 @@ export async function createAsset(
   try {
     await setDoc(doc(db, 'users', userId, 'assets', id), {
       userId,
+      profileId: safeProfileId(input.profileId),
       name: clampStr(input.name, 80),
       category: input.category,
       valueCents: clampInt(input.valueCents, 0, MAX_SAFE_CENTS),
@@ -1529,6 +1842,7 @@ export async function updateAsset(
   userId: string,
   assetId: string,
   input: {
+    profileId?: string;
     name: string;
     category: AssetCategory;
     valueCents: number;
@@ -1538,14 +1852,18 @@ export async function updateAsset(
 ): Promise<void> {
   const path = `users/${userId}/assets/${assetId}`;
   try {
-    await updateDoc(doc(db, 'users', userId, 'assets', assetId), {
+    const payload: Record<string, unknown> = {
       name: clampStr(input.name, 80),
       category: input.category,
       valueCents: clampInt(input.valueCents, 0, MAX_SAFE_CENTS),
       liquidity: input.liquidity,
       notes: clampStr(input.notes, 240),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (input.profileId) {
+      payload.profileId = safeProfileId(input.profileId);
+    }
+    await updateDoc(doc(db, 'users', userId, 'assets', assetId), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -1573,6 +1891,7 @@ const SUBCOLLECTIONS = [
   'cards',
   'accounts',
   'categories',
+  'profiles',
 ] as const;
 
 async function purgeUserSubcollections(userId: string): Promise<void> {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
 import {
@@ -6,6 +6,7 @@ import {
   formatCentsToInput,
   getTodayDateStr,
   parseBRLToCents,
+  resolveEntityProfileId,
   splitInstallmentsInCents,
 } from '../lib/financeMath';
 import {
@@ -36,11 +37,15 @@ export function TransactionModal({
   onClose,
 }: TransactionModalProps) {
   const { user } = useAuth();
-  const { accounts, cards, categories } = useFinanceData();
+  const {
+    profiles,
+    defaultWriteProfileId,
+    allAccounts,
+    allCards,
+    categories,
+  } = useFinanceData();
 
-  const activeAccounts = accounts.filter((a) => !a.archived);
-  const activeCards = cards.filter((c) => !c.archived);
-
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [type, setType] = useState<TransactionType>(defaultType);
   const [description, setDescription] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -55,6 +60,22 @@ export function TransactionModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const activeAccounts = useMemo(
+    () =>
+      allAccounts.filter(
+        (a) => !a.archived && resolveEntityProfileId(a.profileId, profiles) === profileId
+      ),
+    [allAccounts, profiles, profileId]
+  );
+
+  const activeCards = useMemo(
+    () =>
+      allCards.filter(
+        (c) => !c.archived && resolveEntityProfileId(c.profileId, profiles) === profileId
+      ),
+    [allCards, profiles, profileId]
+  );
+
   const filteredCategories = categories.filter((c) => c.type === type);
 
   useEffect(() => {
@@ -62,18 +83,34 @@ export function TransactionModal({
     setError(null);
 
     if (editingTransaction) {
+      const editPid = resolveEntityProfileId(editingTransaction.profileId, profiles);
+      setProfileId(editPid);
       setType(editingTransaction.type);
       setDescription(editingTransaction.description);
       setAmountText(formatCentsToInput(editingTransaction.amountCents));
       setDate(editingTransaction.date);
       setCategoryId(editingTransaction.categoryId);
       setPaymentMethod(editingTransaction.paymentMethod);
-      setAccountId(editingTransaction.accountId || activeAccounts[0]?.id || '');
-      setCardId(editingTransaction.cardId || activeCards[0]?.id || '');
+      const profAccs = allAccounts.filter(
+        (a) => !a.archived && resolveEntityProfileId(a.profileId, profiles) === editPid
+      );
+      const profCards = allCards.filter(
+        (c) => !c.archived && resolveEntityProfileId(c.profileId, profiles) === editPid
+      );
+      setAccountId(editingTransaction.accountId || profAccs[0]?.id || '');
+      setCardId(editingTransaction.cardId || profCards[0]?.id || '');
       setStatus(editingTransaction.status);
       setInstallmentsCount(1);
       setNotes(editingTransaction.notes);
     } else {
+      const initPid = defaultWriteProfileId;
+      const profAccs = allAccounts.filter(
+        (a) => !a.archived && resolveEntityProfileId(a.profileId, profiles) === initPid
+      );
+      const profCards = allCards.filter(
+        (c) => !c.archived && resolveEntityProfileId(c.profileId, profiles) === initPid
+      );
+      setProfileId(initPid);
       setType(defaultType);
       setDescription('');
       setAmountText('');
@@ -83,17 +120,35 @@ export function TransactionModal({
       setPaymentMethod(
         defaultType === 'income'
           ? 'account'
-          : defaultPaymentMethod === 'card' && activeCards.length > 0
+          : defaultPaymentMethod === 'card' && profCards.length > 0
             ? 'card'
             : 'account'
       );
-      setAccountId(activeAccounts[0]?.id || '');
-      setCardId(activeCards[0]?.id || '');
+      setAccountId(profAccs[0]?.id || '');
+      setCardId(profCards[0]?.id || '');
       setStatus('paid');
       setInstallmentsCount(1);
       setNotes('');
     }
-  }, [open, editingTransaction, defaultType, defaultPaymentMethod]);
+  }, [open, editingTransaction, defaultType, defaultPaymentMethod, defaultWriteProfileId]);
+
+  // Keep accountId / cardId valid when user switches profile inside the modal
+  useEffect(() => {
+    if (!open) return;
+    if (activeAccounts.length > 0 && !activeAccounts.some((a) => a.id === accountId)) {
+      setAccountId(activeAccounts[0].id);
+    } else if (activeAccounts.length === 0) {
+      setAccountId('');
+    }
+    if (activeCards.length > 0 && !activeCards.some((c) => c.id === cardId)) {
+      setCardId(activeCards[0].id);
+    } else if (activeCards.length === 0) {
+      setCardId('');
+      if (paymentMethod === 'card') {
+        setPaymentMethod('account');
+      }
+    }
+  }, [open, profileId, activeAccounts, activeCards, accountId, cardId, paymentMethod]);
 
   useEffect(() => {
     if (!open) return;
@@ -130,20 +185,21 @@ export function TransactionModal({
       return;
     }
     if (paymentMethod === 'account' && !accountId) {
-      setError('Selecione uma conta financeira.');
+      setError('Selecione ou cadastre uma conta financeira para este perfil.');
       return;
     }
     if (paymentMethod === 'card' && !cardId) {
-      setError('Selecione um cartão de crédito.');
+      setError('Selecione ou cadastre um cartão de crédito para este perfil.');
       return;
     }
 
-    const selectedCard = cards.find((c) => c.id === cardId);
+    const selectedCard = allCards.find((c) => c.id === cardId);
 
     setSaving(true);
     try {
       if (editingTransaction) {
         await updateTransaction(user.uid, editingTransaction.id, {
+          profileId,
           type,
           description: description.trim(),
           amountCents: totalCents,
@@ -158,6 +214,7 @@ export function TransactionModal({
         });
       } else {
         await createTransactionOrInstallments(user.uid, {
+          profileId,
           type,
           description: description.trim(),
           totalAmountCents: totalCents,
@@ -221,6 +278,23 @@ export function TransactionModal({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            >
+              {profiles.map((prof) => (
+                <option key={prof.id} value={prof.id}>
+                  {prof.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="sm:col-span-2">
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Descrição
@@ -294,7 +368,7 @@ export function TransactionModal({
                 <option value="account">Conta / Saldo</option>
                 <option value="card" disabled={activeCards.length === 0}>
                   {activeCards.length === 0
-                    ? 'Cartão (cadastre um cartão primeiro)'
+                    ? 'Cartão (cadastre neste perfil)'
                     : 'Cartão de Crédito'}
                 </option>
               </select>
@@ -309,13 +383,18 @@ export function TransactionModal({
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
+                disabled={activeAccounts.length === 0}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               >
-                {activeAccounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
+                {activeAccounts.length === 0 ? (
+                  <option value="">Sem conta ativa neste perfil</option>
+                ) : (
+                  activeAccounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           ) : (
@@ -406,7 +485,7 @@ export function TransactionModal({
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white transition-colors disabled:opacity-60"
+            className="px-5 py-2 text-sm font-semibold rounded-lg gf-accent-btn transition-colors disabled:opacity-60"
           >
             {saving
               ? 'Salvando...'

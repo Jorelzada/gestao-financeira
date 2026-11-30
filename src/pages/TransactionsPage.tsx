@@ -17,6 +17,7 @@ import {
   formatDateBR,
   formatMonthLabel,
   getTransactionMonthKey,
+  resolveEntityProfileId,
 } from '../lib/financeMath';
 import {
   deleteTransaction,
@@ -26,8 +27,15 @@ import type { Transaction } from '../types/finance';
 
 export function TransactionsPage() {
   const { user } = useAuth();
-  const { activeMonth, transactions, categories, accounts, cards } =
-    useFinanceData();
+  const {
+    activeMonth,
+    transactions,
+    categories,
+    accounts,
+    cards,
+    profiles,
+    activeProfileScope,
+  } = useFinanceData();
 
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'income' | 'expense'>('all');
@@ -40,6 +48,10 @@ export function TransactionsPage() {
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
 
+  const profileMap = useMemo(
+    () => new Map(profiles.map((p) => [p.id, p])),
+    [profiles]
+  );
   const catMap = useMemo(
     () => new Map(categories.map((c) => [c.id, c])),
     [categories]
@@ -342,6 +354,12 @@ export function TransactionsPage() {
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {originLabel}
+                        {activeProfileScope === 'all' && (
+                          <span className="text-slate-400 dark:text-slate-500">
+                            {' '}
+                            · {profileMap.get(resolveEntityProfileId(tx.profileId, profiles))?.name ?? 'Pessoal'}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <button

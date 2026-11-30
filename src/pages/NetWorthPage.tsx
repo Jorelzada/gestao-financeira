@@ -9,6 +9,7 @@ import {
   formatCentsToBRL,
   formatCentsToInput,
   parseBRLToCents,
+  resolveEntityProfileId,
 } from '../lib/financeMath';
 import {
   createAsset,
@@ -51,13 +52,19 @@ export function NetWorthPage() {
     transfers,
     invoicePayments,
     cards,
+    profiles,
+    activeProfileScope,
+    defaultWriteProfileId,
   } = useFinanceData();
+
+  const profileMap = new Map(profiles.map((p) => [p.id, p]));
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Asset | null>(null);
   const [deleting, setDeleting] = useState<Asset | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [name, setName] = useState('');
   const [category, setCategory] = useState<AssetCategory>('fixed_income');
   const [valueText, setValueText] = useState('');
@@ -97,6 +104,7 @@ export function NetWorthPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setProfileId(defaultWriteProfileId);
     setName('');
     setCategory('fixed_income');
     setValueText('');
@@ -107,6 +115,7 @@ export function NetWorthPage() {
 
   const openEdit = (a: Asset) => {
     setEditing(a);
+    setProfileId(resolveEntityProfileId(a.profileId, profiles));
     setName(a.name);
     setCategory(a.category);
     setValueText(formatCentsToInput(a.valueCents));
@@ -123,6 +132,7 @@ export function NetWorthPage() {
     try {
       if (editing) {
         await updateAsset(user.uid, editing.id, {
+          profileId,
           name: name.trim(),
           category,
           valueCents,
@@ -131,6 +141,7 @@ export function NetWorthPage() {
         });
       } else {
         await createAsset(user.uid, {
+          profileId,
           name: name.trim(),
           category,
           valueCents,
@@ -303,6 +314,9 @@ export function NetWorthPage() {
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {ASSET_CATEGORY_LABELS[asset.category]} · {LIQUIDITY_LABELS[asset.liquidity]}
+                        {activeProfileScope === 'all'
+                          ? ` · ${profileMap.get(resolveEntityProfileId(asset.profileId, profiles))?.name ?? 'Pessoal'}`
+                          : ''}
                       </p>
                     </div>
                   </div>
@@ -341,6 +355,23 @@ export function NetWorthPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Nome do Ativo / Bem

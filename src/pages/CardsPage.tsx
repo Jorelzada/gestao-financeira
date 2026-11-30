@@ -11,6 +11,7 @@ import {
   formatMonthLabel,
   formatShortMonth,
   parseBRLToCents,
+  resolveEntityProfileId,
 } from '../lib/financeMath';
 import {
   createCard,
@@ -24,7 +25,18 @@ const CARD_COLORS = ['#0F172A', '#2563EB', '#7C3AED', '#047857', '#B91C1C', '#33
 
 export function CardsPage() {
   const { user } = useAuth();
-  const { activeMonth, cards, transactions, invoicePayments, categories } = useFinanceData();
+  const {
+    activeMonth,
+    cards,
+    transactions,
+    invoicePayments,
+    categories,
+    profiles,
+    activeProfileScope,
+    defaultWriteProfileId,
+  } = useFinanceData();
+
+  const profileMap = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
 
   const expenseCategories = useMemo(
     () => categories.filter((c) => c.type === 'expense'),
@@ -37,6 +49,7 @@ export function CardsPage() {
   const [busy, setBusy] = useState(false);
 
   // Card create/edit form state
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('Mastercard');
   const [limitText, setLimitText] = useState('3000,00');
@@ -78,6 +91,7 @@ export function CardsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setProfileId(defaultWriteProfileId);
     setName('');
     setBrand('Mastercard');
     setLimitText('3000,00');
@@ -91,6 +105,7 @@ export function CardsPage() {
 
   const openEdit = (card: CreditCard) => {
     setEditing(card);
+    setProfileId(resolveEntityProfileId(card.profileId, profiles));
     setName(card.name);
     setBrand(card.brand);
     setLimitText(formatCentsToInput(card.limitCents));
@@ -204,6 +219,7 @@ export function CardsPage() {
       const safeBrand = brand.trim() || 'Virtual';
       if (editing) {
         await updateCard(user.uid, editing.id, {
+          profileId,
           name: safeName,
           brand: safeBrand,
           limitCents,
@@ -213,6 +229,7 @@ export function CardsPage() {
         });
       } else {
         const createdId = await createCard(user.uid, {
+          profileId,
           name: safeName,
           brand: safeBrand,
           limitCents,
@@ -227,6 +244,7 @@ export function CardsPage() {
             card: {
               id: createdId,
               userId: user.uid,
+              profileId,
               name: safeName,
               brand: safeBrand,
               limitCents,
@@ -473,6 +491,9 @@ export function CardsPage() {
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           {card.brand} · Fecha dia {card.closingDay} · Vence dia {card.dueDay}
+                          {activeProfileScope === 'all'
+                            ? ` · ${profileMap.get(resolveEntityProfileId(card.profileId, profiles))?.name ?? 'Pessoal'}`
+                            : ''}
                         </p>
                       </div>
                     </div>
@@ -626,6 +647,23 @@ export function CardsPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

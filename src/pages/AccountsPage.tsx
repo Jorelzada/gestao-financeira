@@ -8,6 +8,7 @@ import {
   formatCentsToBRL,
   formatCentsToInput,
   parseBRLToCents,
+  resolveEntityProfileId,
 } from '../lib/financeMath';
 import {
   createAccount,
@@ -28,13 +29,24 @@ const COLOR_OPTIONS = ['#2563EB', '#16A34A', '#0F172A', '#7C3AED', '#EA580C', '#
 
 export function AccountsPage() {
   const { user } = useAuth();
-  const { accounts, transactions, transfers, invoicePayments } = useFinanceData();
+  const {
+    accounts,
+    transactions,
+    transfers,
+    invoicePayments,
+    profiles,
+    activeProfileScope,
+    defaultWriteProfileId,
+  } = useFinanceData();
+
+  const profileMap = new Map(profiles.map((p) => [p.id, p]));
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
   const [type, setType] = useState<AccountType>('checking');
@@ -43,6 +55,7 @@ export function AccountsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setProfileId(defaultWriteProfileId);
     setName('');
     setInstitution('');
     setType('checking');
@@ -53,6 +66,7 @@ export function AccountsPage() {
 
   const openEdit = (acc: Account) => {
     setEditing(acc);
+    setProfileId(resolveEntityProfileId(acc.profileId, profiles));
     setName(acc.name);
     setInstitution(acc.institution);
     setType(acc.type);
@@ -69,6 +83,7 @@ export function AccountsPage() {
       const initialBalanceCents = parseBRLToCents(initialBalanceText);
       if (editing) {
         await updateAccount(user.uid, editing.id, {
+          profileId,
           name: name.trim(),
           institution: institution.trim(),
           type,
@@ -77,6 +92,7 @@ export function AccountsPage() {
         });
       } else {
         await createAccount(user.uid, {
+          profileId,
           name: name.trim(),
           institution: institution.trim(),
           type,
@@ -157,6 +173,9 @@ export function AccountsPage() {
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                       {ACCOUNT_TYPE_LABELS[acc.type]}
                       {acc.institution ? ` · ${acc.institution}` : ''}
+                      {activeProfileScope === 'all'
+                        ? ` · ${profileMap.get(resolveEntityProfileId(acc.profileId, profiles))?.name ?? 'Pessoal'}`
+                        : ''}
                     </p>
                   </div>
                 </div>
@@ -243,6 +262,23 @@ export function AccountsPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Nome da Conta

@@ -1,5 +1,46 @@
 export type ThemeMode = 'light' | 'dark';
 
+export type ThemePresetId =
+  | 'classic_blue'
+  | 'emerald_exec'
+  | 'ocean_deep'
+  | 'amber_warm'
+  | 'slate_editorial'
+  | 'plum_studio'
+  | 'custom';
+
+export type FontPairingId =
+  | 'jakarta'
+  | 'dm_sans'
+  | 'manrope'
+  | 'outfit'
+  | 'fraunces_jakarta';
+
+export type SurfaceStyle = 'default' | 'warm' | 'crisp' | 'slate';
+export type RadiusStyle = 'sharp' | 'rounded' | 'soft';
+export type DensityStyle = 'compact' | 'comfortable' | 'spacious';
+
+export interface AppearanceSettings {
+  presetId: ThemePresetId;
+  accentColor: string;
+  fontPairing: FontPairingId;
+  surfaceStyle: SurfaceStyle;
+  radiusStyle: RadiusStyle;
+  density: DensityStyle;
+}
+
+export type ProfileKind = 'personal' | 'business' | 'custom';
+
+export interface FinanceProfile {
+  id: string;
+  userId: string;
+  name: string;
+  kind: ProfileKind;
+  color: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface UserSettings {
   id: string;
   userId: string;
@@ -7,6 +48,8 @@ export interface UserSettings {
   theme: ThemeMode;
   currency: 'BRL';
   seededDefaults: boolean;
+  appearance?: AppearanceSettings;
+  activeProfileScope?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -16,6 +59,7 @@ export type AccountType = 'checking' | 'savings' | 'wallet' | 'investment';
 export interface Account {
   id: string;
   userId: string;
+  profileId?: string;
   name: string;
   institution: string;
   type: AccountType;
@@ -44,6 +88,7 @@ export interface Category {
 export interface CreditCard {
   id: string;
   userId: string;
+  profileId?: string;
   name: string;
   brand: string;
   limitCents: number;
@@ -58,6 +103,7 @@ export interface CreditCard {
 export interface Transaction {
   id: string;
   userId: string;
+  profileId?: string;
   type: TransactionType;
   description: string;
   amountCents: number;
@@ -80,6 +126,7 @@ export interface Transaction {
 export interface Transfer {
   id: string;
   userId: string;
+  profileId?: string;
   fromAccountId: string;
   toAccountId: string;
   amountCents: number;
@@ -106,6 +153,7 @@ export type RecurrenceFrequency = 'monthly' | 'weekly' | 'yearly';
 export interface Recurrence {
   id: string;
   userId: string;
+  profileId?: string;
   type: TransactionType;
   description: string;
   amountCents: number;
@@ -124,6 +172,7 @@ export interface Recurrence {
 export interface Budget {
   id: string;
   userId: string;
+  profileId?: string;
   categoryId: string;
   month: string; // YYYY-MM
   limitCents: number;
@@ -136,6 +185,7 @@ export type GoalStatus = 'active' | 'completed';
 export interface Goal {
   id: string;
   userId: string;
+  profileId?: string;
   name: string;
   targetCents: number;
   currentCents: number;
@@ -151,6 +201,7 @@ export type DebtStatus = 'active' | 'paid';
 export interface Debt {
   id: string;
   userId: string;
+  profileId?: string;
   name: string;
   creditor: string;
   totalCents: number;
@@ -176,6 +227,7 @@ export type AssetLiquidity = 'high' | 'medium' | 'low';
 export interface Asset {
   id: string;
   userId: string;
+  profileId?: string;
   name: string;
   category: AssetCategory;
   valueCents: number;

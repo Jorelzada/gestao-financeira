@@ -13,27 +13,32 @@ import {
   LogOut,
   Menu,
   Moon,
+  Palette,
   PiggyBank,
   Plus,
   Receipt,
   Repeat,
   Scale,
   Settings,
+  SlidersHorizontal,
   Sun,
   Tag,
   Target,
   TrendingUp,
+  Upload,
   Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
 import { formatMonthLabel, shiftMonth } from '../lib/financeMath';
+import { ProfileManagerModal } from './ProfileManagerModal';
 
 export type NavSection =
   | 'dashboard'
   | 'transactions'
   | 'transfers'
+  | 'import'
   | 'cards'
   | 'invoices'
   | 'installments'
@@ -45,6 +50,7 @@ export type NavSection =
   | 'debts'
   | 'networth'
   | 'reports'
+  | 'personalization'
   | 'settings'
   | 'guide';
 
@@ -60,6 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'transactions', label: 'Lançamentos', icon: Receipt },
       { id: 'transfers', label: 'Transferências', icon: ArrowLeftRight },
+      { id: 'import', label: 'Importar Extrato / Fatura', icon: Upload },
     ],
   },
   {
@@ -86,6 +93,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'accounts', label: 'Contas', icon: Landmark },
       { id: 'categories', label: 'Categorias', icon: Tag },
       { id: 'reports', label: 'Relatórios e Exportação', icon: BarChart3 },
+      { id: 'personalization', label: 'Personalização', icon: Palette },
       { id: 'settings', label: 'Configurações', icon: Settings },
       { id: 'guide', label: 'Guia de Uso', icon: BookOpen },
     ],
@@ -96,6 +104,7 @@ const SECTION_TITLES: Record<NavSection, string> = {
   dashboard: 'Dashboard Financeiro',
   transactions: 'Receitas e Despesas',
   transfers: 'Transferências entre Contas',
+  import: 'Importar Extrato ou Fatura',
   cards: 'Cartões de Crédito',
   invoices: 'Faturas Mensais',
   installments: 'Compras Parceladas',
@@ -107,6 +116,7 @@ const SECTION_TITLES: Record<NavSection, string> = {
   debts: 'Gestão de Dívidas',
   networth: 'Patrimônio Líquido',
   reports: 'Relatórios e Exportação',
+  personalization: 'Personalização Visual',
   settings: 'Configurações da Conta',
   guide: 'Guia de Uso do Sistema',
 };
@@ -125,9 +135,19 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { user, logout } = useAuth();
-  const { activeMonth, setActiveMonth, theme, toggleTheme, settings } =
-    useFinanceData();
+  const {
+    activeMonth,
+    setActiveMonth,
+    theme,
+    toggleTheme,
+    settings,
+    profiles,
+    activeProfileScope,
+    activeProfile,
+    setActiveProfileScope,
+  } = useFinanceData();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const displayName =
     settings?.displayAlias ||
@@ -142,7 +162,7 @@ export function AppShell({
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
       <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center text-white shrink-0">
+          <div className="w-8 h-8 rounded-lg gf-accent-btn flex items-center justify-center text-white shrink-0">
             <Wallet className="w-4 h-4" />
           </div>
           <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
@@ -157,6 +177,64 @@ export function AppShell({
         >
           <X className="w-5 h-5" />
         </button>
+      </div>
+
+      {/* Profile Scope Switcher (Personal / Professional / Combined) */}
+      <div className="px-3 py-3 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500">
+            Controle de Perfil
+          </span>
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
+            className="inline-flex items-center gap-1 text-[11px] font-medium gf-accent-text hover:underline"
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            Gerenciar
+          </button>
+        </div>
+
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => setActiveProfileScope('all')}
+            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs rounded-lg transition-colors text-left ${
+              activeProfileScope === 'all'
+                ? 'gf-accent-soft-active font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'
+            }`}
+          >
+            <span className="flex items-center gap-2 truncate">
+              <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" />
+              <span className="truncate">Conjunto (Todos)</span>
+            </span>
+          </button>
+
+          {profiles.map((prof) => {
+            const isSelected = activeProfileScope === prof.id;
+            return (
+              <button
+                key={prof.id}
+                type="button"
+                onClick={() => setActiveProfileScope(prof.id)}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs rounded-lg transition-colors text-left ${
+                  isSelected
+                    ? 'gf-accent-soft-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'
+                }`}
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: prof.color }}
+                  />
+                  <span className="truncate">{prof.name}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Menu principal">
@@ -175,7 +253,7 @@ export function AppShell({
                   onClick={() => handleNavClick(item.id)}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg transition-colors text-left ${
                     isActive
-                      ? 'bg-[#2563EB]/10 text-[#2563EB] dark:bg-blue-500/15 dark:text-blue-400 font-semibold'
+                      ? 'gf-accent-soft-active font-semibold'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white font-medium'
                   }`}
                 >
@@ -210,7 +288,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] dark:bg-[#0B1120] text-[#0F172A] dark:text-slate-100 flex">
+    <div className="min-h-screen gf-canvas text-[#0F172A] dark:text-slate-100 flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -242,9 +320,14 @@ export function AppShell({
               <Menu className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white truncate">
+              <h1 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white truncate leading-tight">
                 {SECTION_TITLES[activeSection]}
               </h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                {activeProfile
+                  ? `Perfil: ${activeProfile.name}`
+                  : 'Controle conjunto (todos os perfis)'}
+              </p>
             </div>
           </div>
 
@@ -284,7 +367,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onQuickNewTransaction}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg gf-accent-btn transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Novo Lançamento</span>
@@ -297,6 +380,11 @@ export function AppShell({
           {children}
         </main>
       </div>
+
+      <ProfileManagerModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+      />
     </div>
   );
 }

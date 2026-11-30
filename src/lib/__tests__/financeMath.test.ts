@@ -14,10 +14,12 @@ import {
   computeNetWorth,
   filterActiveRecurrences,
   filterActiveTransactions,
+  filterByProfileScope,
   generateTransactionsCSV,
   getDateForInvoiceMonth,
   getTransactionMonthKey,
   parseBRLToCents,
+  resolveEntityProfileId,
   resolveRecurrenceTransactionStatus,
   shiftMonth,
   splitInstallmentsInCents,
@@ -28,6 +30,7 @@ import type {
   Category,
   CreditCard,
   Debt,
+  FinanceProfile,
   InvoicePayment,
   Transaction,
   Transfer,
@@ -909,3 +912,50 @@ describe('financeMath — Cent-Exact Financial Rules', () => {
     expect(summary.pendingExpenseCents).toBe(0);
   });
 });
+
+describe('financeMath — Profile Scoping (Personal, Business & Combined)', () => {
+  const profiles: FinanceProfile[] = [
+    {
+      id: 'prof_personal',
+      userId: 'u1',
+      name: 'Pessoal',
+      kind: 'personal',
+      color: '#10b981',
+    },
+    {
+      id: 'prof_business',
+      userId: 'u1',
+      name: 'Consultoria LTDA',
+      kind: 'business',
+      color: '#3b82f6',
+    },
+  ];
+
+  it('resolves missing legacy profileId to the personal profile and preserves explicit profileId', () => {
+    expect(resolveEntityProfileId(undefined, profiles)).toBe('prof_personal');
+    expect(resolveEntityProfileId('', profiles)).toBe('prof_personal');
+    expect(resolveEntityProfileId('prof_business', profiles)).toBe('prof_business');
+  });
+
+  it('filters records separately by profileId or returns all in combined ("all") mode', () => {
+    const items = [
+      { id: 'legacy_tx', amountCents: 1000 }, // missing profileId -> personal
+      { id: 'personal_tx', profileId: 'prof_personal', amountCents: 2500 },
+      { id: 'business_tx', profileId: 'prof_business', amountCents: 9000 },
+    ];
+
+    expect(filterByProfileScope(items, 'all', profiles).map((i) => i.id)).toEqual([
+      'legacy_tx',
+      'personal_tx',
+      'business_tx',
+    ]);
+    expect(filterByProfileScope(items, 'prof_personal', profiles).map((i) => i.id)).toEqual([
+      'legacy_tx',
+      'personal_tx',
+    ]);
+    expect(filterByProfileScope(items, 'prof_business', profiles).map((i) => i.id)).toEqual([
+      'business_tx',
+    ]);
+  });
+});
+

@@ -21,6 +21,7 @@ describe('Firestore Security Rules & Blueprint Integrity (Eight Pillars + Dirty 
   it('has a dedicated match block and validation helper for every blueprint collection', () => {
     const expectedMatches = [
       'match /users/{userId}',
+      'match /profiles/{profileId}',
       'match /accounts/{accountId}',
       'match /categories/{categoryId}',
       'match /cards/{cardId}',
@@ -39,6 +40,7 @@ describe('Firestore Security Rules & Blueprint Integrity (Eight Pillars + Dirty 
 
     const expectedHelpers = [
       'isValidUserSettings',
+      'isValidProfile',
       'isValidAccount',
       'isValidCategory',
       'isValidCreditCard',

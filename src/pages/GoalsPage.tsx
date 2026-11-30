@@ -9,6 +9,7 @@ import {
   formatDateBR,
   getTodayDateStr,
   parseBRLToCents,
+  resolveEntityProfileId,
 } from '../lib/financeMath';
 import {
   adjustGoalProgress,
@@ -22,7 +23,9 @@ const GOAL_COLORS = ['#2563EB', '#16A34A', '#7C3AED', '#EA580C', '#0284C7'];
 
 export function GoalsPage() {
   const { user } = useAuth();
-  const { goals } = useFinanceData();
+  const { goals, profiles, activeProfileScope, defaultWriteProfileId } = useFinanceData();
+
+  const profileMap = new Map(profiles.map((p) => [p.id, p]));
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Goal | null>(null);
@@ -30,6 +33,7 @@ export function GoalsPage() {
   const [deleting, setDeleting] = useState<Goal | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [name, setName] = useState('');
   const [targetText, setTargetText] = useState('');
   const [currentText, setCurrentText] = useState('0,00');
@@ -41,6 +45,7 @@ export function GoalsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setProfileId(defaultWriteProfileId);
     setName('');
     setTargetText('');
     setCurrentText('0,00');
@@ -51,6 +56,7 @@ export function GoalsPage() {
 
   const openEdit = (g: Goal) => {
     setEditing(g);
+    setProfileId(resolveEntityProfileId(g.profileId, profiles));
     setName(g.name);
     setTargetText(formatCentsToInput(g.targetCents));
     setCurrentText(formatCentsToInput(g.currentCents));
@@ -70,6 +76,7 @@ export function GoalsPage() {
     try {
       if (editing) {
         await updateGoalDetails(user.uid, editing, {
+          profileId,
           name: name.trim(),
           targetCents,
           targetDate,
@@ -77,6 +84,7 @@ export function GoalsPage() {
         });
       } else {
         await createGoal(user.uid, {
+          profileId,
           name: name.trim(),
           targetCents,
           currentCents,
@@ -186,6 +194,9 @@ export function GoalsPage() {
                         >
                           {g.status === 'completed' ? 'Concluída' : `${pct}% atingido`}
                         </span>
+                        {activeProfileScope === 'all'
+                          ? ` · ${profileMap.get(resolveEntityProfileId(g.profileId, profiles))?.name ?? 'Pessoal'}`
+                          : ''}
                       </p>
                     </div>
                   </div>
@@ -248,6 +259,23 @@ export function GoalsPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Nome da Meta

@@ -13,6 +13,7 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
+import { APPEARANCE_STORAGE_KEY } from '../lib/appearance';
 import { auth } from '../lib/firebase';
 import { deleteUserWorkspaceData } from '../services/firestoreService';
 
@@ -234,6 +235,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (typeof window !== 'undefined') {
         window.localStorage.removeItem('financeflow_theme');
+        window.localStorage.removeItem(APPEARANCE_STORAGE_KEY);
         window.sessionStorage.clear();
       }
 

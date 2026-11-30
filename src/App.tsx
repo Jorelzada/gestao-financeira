@@ -23,9 +23,11 @@ import { DashboardPage } from './pages/DashboardPage';
 import { DebtsPage } from './pages/DebtsPage';
 import { GoalsPage } from './pages/GoalsPage';
 import { GuidePage } from './pages/GuidePage';
+import { ImportPage } from './pages/ImportPage';
 import { InstallmentsPage } from './pages/InstallmentsPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { NetWorthPage } from './pages/NetWorthPage';
+import { PersonalizationPage } from './pages/PersonalizationPage';
 import { RecurrencesPage } from './pages/RecurrencesPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -334,6 +336,8 @@ function AuthenticatedWorkspace() {
         return <TransactionsPage />;
       case 'transfers':
         return <TransfersPage />;
+      case 'import':
+        return <ImportPage onNavigate={setActiveSection} />;
       case 'cards':
         return <CardsPage />;
       case 'invoices':
@@ -356,6 +360,8 @@ function AuthenticatedWorkspace() {
         return <NetWorthPage />;
       case 'reports':
         return <ReportsPage />;
+      case 'personalization':
+        return <PersonalizationPage />;
       case 'settings':
         return <SettingsPage />;
       case 'guide':

@@ -9,14 +9,24 @@ import {
   formatMonthLabel,
   getTransactionMonthKey,
   parseBRLToCents,
+  resolveEntityProfileId,
 } from '../lib/financeMath';
 import { deleteBudget, upsertBudget } from '../services/firestoreService';
 import type { Budget } from '../types/finance';
 
 export function BudgetsPage() {
   const { user } = useAuth();
-  const { activeMonth, budgets, categories, transactions } = useFinanceData();
+  const {
+    activeMonth,
+    budgets,
+    categories,
+    transactions,
+    profiles,
+    activeProfileScope,
+    defaultWriteProfileId,
+  } = useFinanceData();
 
+  const profileMap = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
   const expenseCategories = categories.filter((c) => c.type === 'expense');
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
@@ -25,29 +35,33 @@ export function BudgetsPage() {
   const [deleting, setDeleting] = useState<Budget | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [categoryId, setCategoryId] = useState('');
   const [limitText, setLimitText] = useState('');
 
   const monthBudgets = budgets.filter((b) => b.month === activeMonth);
 
-  const spentByCat = useMemo(() => {
+  const spentByProfileAndCat = useMemo(() => {
     const map = new Map<string, number>();
     for (const tx of transactions) {
       if (tx.type === 'expense' && getTransactionMonthKey(tx) === activeMonth) {
-        map.set(tx.categoryId, (map.get(tx.categoryId) ?? 0) + tx.amountCents);
+        const pid = resolveEntityProfileId(tx.profileId, profiles);
+        const key = `${pid}__${tx.categoryId}`;
+        map.set(key, (map.get(key) ?? 0) + tx.amountCents);
       }
     }
     return map;
-  }, [transactions, activeMonth]);
+  }, [transactions, activeMonth, profiles]);
 
   const totalBudgeted = monthBudgets.reduce((s, b) => s + b.limitCents, 0);
-  const totalSpentBudgeted = monthBudgets.reduce(
-    (s, b) => s + (spentByCat.get(b.categoryId) ?? 0),
-    0
-  );
+  const totalSpentBudgeted = monthBudgets.reduce((s, b) => {
+    const pid = resolveEntityProfileId(b.profileId, profiles);
+    return s + (spentByProfileAndCat.get(`${pid}__${b.categoryId}`) ?? 0);
+  }, 0);
 
   const openCreate = () => {
     setEditing(null);
+    setProfileId(defaultWriteProfileId);
     setCategoryId(expenseCategories[0]?.id || '');
     setLimitText('');
     setModalOpen(true);
@@ -55,6 +69,7 @@ export function BudgetsPage() {
 
   const openEdit = (b: Budget) => {
     setEditing(b);
+    setProfileId(resolveEntityProfileId(b.profileId, profiles));
     setCategoryId(b.categoryId);
     setLimitText(formatCentsToInput(b.limitCents));
     setModalOpen(true);
@@ -70,6 +85,7 @@ export function BudgetsPage() {
     try {
       await upsertBudget(user.uid, {
         id: editing?.id,
+        profileId,
         categoryId,
         month: activeMonth,
         limitCents,
@@ -135,7 +151,8 @@ export function BudgetsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {monthBudgets.map((b) => {
             const cat = catMap.get(b.categoryId);
-            const spent = spentByCat.get(b.categoryId) ?? 0;
+            const pid = resolveEntityProfileId(b.profileId, profiles);
+            const spent = spentByProfileAndCat.get(`${pid}__${b.categoryId}`) ?? 0;
             const rawPct = b.limitCents > 0 ? Math.round((spent / b.limitCents) * 100) : 0;
             const barPct = Math.min(100, rawPct);
             const remaining = b.limitCents - spent;
@@ -168,6 +185,12 @@ export function BudgetsPage() {
                     <div>
                       <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                         {cat?.name ?? 'Categoria'}
+                        {activeProfileScope === 'all' && (
+                          <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                            {' '}
+                            · {profileMap.get(pid)?.name ?? 'Pessoal'}
+                          </span>
+                        )}
                       </h3>
                       <p className={`text-xs font-medium ${statusColor}`}>
                         {statusText} · {rawPct}% utilizado
@@ -231,6 +254,24 @@ export function BudgetsPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              disabled={Boolean(editing)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-60"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Categoria de Despesa

@@ -18,9 +18,9 @@ import {
   formatCentsToBRL,
   formatCentsToInput,
   formatDateBR,
-  formatMonthLabel,
   getTodayDateStr,
   parseBRLToCents,
+  resolveEntityProfileId,
   resolveRecurrenceTransactionStatus,
   shiftMonth,
 } from '../lib/financeMath';
@@ -41,19 +41,28 @@ import type {
 
 export function RecurrencesPage() {
   const { user } = useAuth();
-  const { activeMonth, recurrences, transactions, categories, accounts, cards } = useFinanceData();
+  const {
+    activeMonth,
+    recurrences,
+    transactions,
+    categories,
+    allAccounts,
+    allCards,
+    profiles,
+    activeProfileScope,
+    defaultWriteProfileId,
+  } = useFinanceData();
 
-  const activeAccounts = accounts.filter((a) => !a.archived);
-  const activeCards = cards.filter((c) => !c.archived);
-
+  const profileMap = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-  const cardMap = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+  const cardMap = useMemo(() => new Map(allCards.map((c) => [c.id, c])), [allCards]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Recurrence | null>(null);
   const [deleting, setDeleting] = useState<Recurrence | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [type, setType] = useState<TransactionType>('expense');
   const [description, setDescription] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -65,6 +74,22 @@ export function RecurrencesPage() {
   const [dayOfMonth, setDayOfMonth] = useState(() => Number.parseInt(getTodayDateStr().slice(8, 10), 10) || 5);
   const [frequency, setFrequency] = useState<RecurrenceFrequency>('monthly');
 
+  const activeAccounts = useMemo(
+    () =>
+      allAccounts.filter(
+        (a) => !a.archived && resolveEntityProfileId(a.profileId, profiles) === profileId
+      ),
+    [allAccounts, profiles, profileId]
+  );
+
+  const activeCards = useMemo(
+    () =>
+      allCards.filter(
+        (c) => !c.archived && resolveEntityProfileId(c.profileId, profiles) === profileId
+      ),
+    [allCards, profiles, profileId]
+  );
+
   useEffect(() => {
     const valid = categories.filter((c) => c.type === type);
     if (valid.length > 0 && !valid.some((c) => c.id === categoryId)) {
@@ -75,16 +100,39 @@ export function RecurrencesPage() {
     }
   }, [type, categories, categoryId, paymentMethod]);
 
+  useEffect(() => {
+    if (!modalOpen) return;
+    if (activeAccounts.length > 0 && !activeAccounts.some((a) => a.id === accountId)) {
+      setAccountId(activeAccounts[0].id);
+    } else if (activeAccounts.length === 0) {
+      setAccountId('');
+    }
+    if (activeCards.length > 0 && !activeCards.some((c) => c.id === cardId)) {
+      setCardId(activeCards[0].id);
+    } else if (activeCards.length === 0) {
+      setCardId('');
+      if (paymentMethod === 'card') setPaymentMethod('account');
+    }
+  }, [modalOpen, profileId, activeAccounts, activeCards, accountId, cardId, paymentMethod]);
+
   const openCreate = () => {
     const today = getTodayDateStr();
+    const initPid = defaultWriteProfileId;
+    const profAccs = allAccounts.filter(
+      (a) => !a.archived && resolveEntityProfileId(a.profileId, profiles) === initPid
+    );
+    const profCards = allCards.filter(
+      (c) => !c.archived && resolveEntityProfileId(c.profileId, profiles) === initPid
+    );
     setEditing(null);
+    setProfileId(initPid);
     setType('expense');
     setDescription('');
     setAmountText('');
     setCategoryId(categories.find((c) => c.type === 'expense')?.id || '');
     setPaymentMethod('account');
-    setAccountId(activeAccounts[0]?.id || '');
-    setCardId(activeCards[0]?.id || '');
+    setAccountId(profAccs[0]?.id || '');
+    setCardId(profCards[0]?.id || '');
     setStartDate(today);
     setDayOfMonth(Number.parseInt(today.slice(8, 10), 10) || 5);
     setFrequency('monthly');
@@ -92,14 +140,22 @@ export function RecurrencesPage() {
   };
 
   const openEdit = (rec: Recurrence) => {
+    const editPid = resolveEntityProfileId(rec.profileId, profiles);
+    const profAccs = allAccounts.filter(
+      (a) => !a.archived && resolveEntityProfileId(a.profileId, profiles) === editPid
+    );
+    const profCards = allCards.filter(
+      (c) => !c.archived && resolveEntityProfileId(c.profileId, profiles) === editPid
+    );
     setEditing(rec);
+    setProfileId(editPid);
     setType(rec.type);
     setDescription(rec.description);
     setAmountText(formatCentsToInput(rec.amountCents));
     setCategoryId(rec.categoryId);
     setPaymentMethod(rec.paymentMethod);
-    setAccountId(rec.accountId || activeAccounts[0]?.id || '');
-    setCardId(rec.cardId || activeCards[0]?.id || '');
+    setAccountId(rec.accountId || profAccs[0]?.id || '');
+    setCardId(rec.cardId || profCards[0]?.id || '');
     setStartDate(buildRecurrenceDateStr(activeMonth, rec.dayOfMonth));
     setDayOfMonth(rec.dayOfMonth);
     setFrequency(rec.frequency);
@@ -116,6 +172,7 @@ export function RecurrencesPage() {
     try {
       if (editing) {
         await updateRecurrence(user.uid, editing.id, {
+          profileId,
           type,
           description: description.trim(),
           amountCents,
@@ -130,6 +187,7 @@ export function RecurrencesPage() {
       } else {
         const closingDay = cardId ? cardMap.get(cardId)?.closingDay : undefined;
         await createRecurrence(user.uid, {
+          profileId,
           type,
           description: description.trim(),
           amountCents,
@@ -269,6 +327,9 @@ export function RecurrencesPage() {
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Todo dia {rec.dayOfMonth} · {catMap.get(rec.categoryId)?.name ?? 'Outros'} ·{' '}
                         {rec.active ? 'Ativa' : 'Pausada'}
+                        {activeProfileScope === 'all'
+                          ? ` · ${profileMap.get(resolveEntityProfileId(rec.profileId, profiles))?.name ?? 'Pessoal'}`
+                          : ''}
                       </p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs pt-0.5">
                         {txActive ? (
@@ -441,6 +502,23 @@ export function RecurrencesPage() {
             >
               Receita Fixa
             </button>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>

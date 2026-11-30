@@ -1,11 +1,22 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import {
+  applyAppearanceToDocument,
+  DEFAULT_APPEARANCE,
+  readStoredAppearance,
+  sanitizeAppearance,
+  writeStoredAppearance,
+} from '../lib/appearance';
+import {
+  DEFAULT_BUSINESS_PROFILE_ID,
+  DEFAULT_PERSONAL_PROFILE_ID,
   filterActiveInvoicePayments,
   filterActiveRecurrences,
   filterActiveTransactions,
   filterActiveTransfers,
+  filterByProfileScope,
   getCurrentMonthKey,
+  resolveEntityProfileId,
   shiftMonth,
 } from '../lib/financeMath';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -13,15 +24,19 @@ import {
   cleanupOrphanedRecords,
   ensureUserWorkspace,
   syncRecurrencesThroughNextMonth,
+  updateUserActiveProfileScope,
+  updateUserAppearance,
   updateUserTheme,
 } from '../services/firestoreService';
 import type {
   Account,
+  AppearanceSettings,
   Asset,
   Budget,
   Category,
   CreditCard,
   Debt,
+  FinanceProfile,
   Goal,
   InvoicePayment,
   Recurrence,
@@ -32,6 +47,23 @@ import type {
 } from '../types/finance';
 import { useAuth } from './AuthContext';
 
+const FALLBACK_PROFILES: FinanceProfile[] = [
+  {
+    id: DEFAULT_PERSONAL_PROFILE_ID,
+    userId: '',
+    name: 'Pessoal',
+    kind: 'personal',
+    color: '#2563EB',
+  },
+  {
+    id: DEFAULT_BUSINESS_PROFILE_ID,
+    userId: '',
+    name: 'Profissional',
+    kind: 'business',
+    color: '#059669',
+  },
+];
+
 interface FinanceDataContextValue {
   loading: boolean;
   dataError: string | null;
@@ -41,6 +73,14 @@ interface FinanceDataContextValue {
   theme: ThemeMode;
   toggleTheme: () => void;
   setThemeMode: (mode: ThemeMode) => void;
+  appearance: AppearanceSettings;
+  updateAppearance: (next: AppearanceSettings, nextTheme?: ThemeMode) => void;
+  resetAppearance: () => void;
+  profiles: FinanceProfile[];
+  activeProfileScope: string;
+  activeProfile: FinanceProfile | null;
+  defaultWriteProfileId: string;
+  setActiveProfileScope: (scope: string) => void;
   settings: UserSettings | null;
   accounts: Account[];
   categories: Category[];
@@ -53,6 +93,16 @@ interface FinanceDataContextValue {
   goals: Goal[];
   debts: Debt[];
   assets: Asset[];
+  // Unfiltered lists for profile deletion checks and duplicate detection
+  allAccounts: Account[];
+  allCards: CreditCard[];
+  allTransactions: Transaction[];
+  allTransfers: Transfer[];
+  allRecurrences: Recurrence[];
+  allBudgets: Budget[];
+  allGoals: Goal[];
+  allDebts: Debt[];
+  allAssets: Asset[];
 }
 
 const FinanceDataContext = createContext<FinanceDataContextValue | null>(null);
@@ -70,24 +120,27 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
   const { user, emailVerified, authReady } = useAuth();
 
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+  const [appearance, setAppearance] = useState<AppearanceSettings>(readStoredAppearance);
   const [activeMonth, setActiveMonth] = useState<string>(getCurrentMonthKey);
+  const [activeProfileScope, setActiveProfileScopeState] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
 
   const [settings, setSettings] = useState<UserSettings | null>(null);
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [rawProfiles, setRawProfiles] = useState<FinanceProfile[]>([]);
+  const [rawAccounts, setRawAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [cards, setCards] = useState<CreditCard[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [transfers, setTransfers] = useState<Transfer[]>([]);
-  const [invoicePayments, setInvoicePayments] = useState<InvoicePayment[]>([]);
-  const [recurrences, setRecurrences] = useState<Recurrence[]>([]);
-  const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [debts, setDebts] = useState<Debt[]>([]);
-  const [assets, setAssets] = useState<Asset[]>([]);
+  const [rawCards, setRawCards] = useState<CreditCard[]>([]);
+  const [rawTransactions, setRawTransactions] = useState<Transaction[]>([]);
+  const [rawTransfers, setRawTransfers] = useState<Transfer[]>([]);
+  const [rawInvoicePayments, setRawInvoicePayments] = useState<InvoicePayment[]>([]);
+  const [rawRecurrences, setRawRecurrences] = useState<Recurrence[]>([]);
+  const [rawBudgets, setRawBudgets] = useState<Budget[]>([]);
+  const [rawGoals, setRawGoals] = useState<Goal[]>([]);
+  const [rawDebts, setRawDebts] = useState<Debt[]>([]);
+  const [rawAssets, setRawAssets] = useState<Asset[]>([]);
 
-  // Synchronize <html> .dark class
+  // Synchronize <html> .dark class + CSS variables for personalization
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -96,7 +149,9 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
       root.classList.remove('dark');
     }
     window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-  }, [theme]);
+    applyAppearanceToDocument(appearance, theme);
+    writeStoredAppearance(appearance);
+  }, [theme, appearance]);
 
   const setThemeMode = (mode: ThemeMode) => {
     setTheme(mode);
@@ -109,22 +164,46 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
     setThemeMode(theme === 'dark' ? 'light' : 'dark');
   };
 
+  const updateAppearance = (next: AppearanceSettings, nextTheme?: ThemeMode) => {
+    const sanitized = sanitizeAppearance(next);
+    setAppearance(sanitized);
+    if (nextTheme === 'light' || nextTheme === 'dark') {
+      setTheme(nextTheme);
+    }
+    if (user && (user.isAnonymous || emailVerified)) {
+      void updateUserAppearance(user.uid, sanitized, nextTheme);
+    }
+  };
+
+  const resetAppearance = () => {
+    updateAppearance(DEFAULT_APPEARANCE, 'light');
+  };
+
+  const setActiveProfileScope = (scope: string) => {
+    setActiveProfileScopeState(scope);
+    if (user && (user.isAnonymous || emailVerified)) {
+      void updateUserActiveProfileScope(user.uid, scope);
+    }
+  };
+
   useEffect(() => {
     if (!authReady) return;
     if (!user || (!user.isAnonymous && !emailVerified)) {
       syncedBatchKeysRef.current.clear();
       setSettings(null);
-      setAccounts([]);
+      setRawProfiles([]);
+      setRawAccounts([]);
       setCategories([]);
-      setCards([]);
-      setTransactions([]);
-      setTransfers([]);
-      setInvoicePayments([]);
-      setRecurrences([]);
-      setBudgets([]);
-      setGoals([]);
-      setDebts([]);
-      setAssets([]);
+      setRawCards([]);
+      setRawTransactions([]);
+      setRawTransfers([]);
+      setRawInvoicePayments([]);
+      setRawRecurrences([]);
+      setRawBudgets([]);
+      setRawGoals([]);
+      setRawDebts([]);
+      setRawAssets([]);
+      setActiveProfileScopeState('all');
       setLoading(false);
       return;
     }
@@ -147,6 +226,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
     const loadedFlags = new Set<string>();
     const expectedStreams = [
       'settings',
+      'profiles',
       'accounts',
       'categories',
       'cards',
@@ -180,6 +260,12 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
             if (data.theme === 'dark' || data.theme === 'light') {
               setTheme(data.theme);
             }
+            if (data.appearance) {
+              setAppearance(sanitizeAppearance(data.appearance));
+            }
+            if (typeof data.activeProfileScope === 'string' && data.activeProfileScope.trim()) {
+              setActiveProfileScopeState(data.activeProfileScope);
+            }
           }
           markLoaded('settings');
         },
@@ -209,17 +295,18 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
       unsubs.push(unsub);
     };
 
-    bindCollection<Account>('accounts', setAccounts);
+    bindCollection<FinanceProfile>('profiles', setRawProfiles);
+    bindCollection<Account>('accounts', setRawAccounts);
     bindCollection<Category>('categories', setCategories);
-    bindCollection<CreditCard>('cards', setCards);
-    bindCollection<Transaction>('transactions', setTransactions);
-    bindCollection<Transfer>('transfers', setTransfers);
-    bindCollection<InvoicePayment>('invoicePayments', setInvoicePayments);
-    bindCollection<Recurrence>('recurrences', setRecurrences);
-    bindCollection<Budget>('budgets', setBudgets);
-    bindCollection<Goal>('goals', setGoals);
-    bindCollection<Debt>('debts', setDebts);
-    bindCollection<Asset>('assets', setAssets);
+    bindCollection<CreditCard>('cards', setRawCards);
+    bindCollection<Transaction>('transactions', setRawTransactions);
+    bindCollection<Transfer>('transfers', setRawTransfers);
+    bindCollection<InvoicePayment>('invoicePayments', setRawInvoicePayments);
+    bindCollection<Recurrence>('recurrences', setRawRecurrences);
+    bindCollection<Budget>('budgets', setRawBudgets);
+    bindCollection<Goal>('goals', setRawGoals);
+    bindCollection<Debt>('debts', setRawDebts);
+    bindCollection<Asset>('assets', setRawAssets);
 
     return () => {
       cancelled = true;
@@ -229,32 +316,117 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
     };
   }, [authReady, user, emailVerified]);
 
-  const activeRecurrences = useMemo(
-    () => (loading ? [] : filterActiveRecurrences(recurrences, accounts, cards)),
-    [loading, recurrences, accounts, cards]
+  const effectiveProfiles = useMemo<FinanceProfile[]>(() => {
+    if (rawProfiles.length === 0) return FALLBACK_PROFILES;
+    return [...rawProfiles].sort((a, b) => {
+      if (a.id === DEFAULT_PERSONAL_PROFILE_ID) return -1;
+      if (b.id === DEFAULT_PERSONAL_PROFILE_ID) return 1;
+      if (a.id === DEFAULT_BUSINESS_PROFILE_ID) return -1;
+      if (b.id === DEFAULT_BUSINESS_PROFILE_ID) return 1;
+      return a.name.localeCompare(b.name, 'pt-BR');
+    });
+  }, [rawProfiles]);
+
+  // Guard against stale activeProfileScope pointing to a deleted profile
+  const safeScope = useMemo(() => {
+    if (activeProfileScope === 'all') return 'all';
+    if (effectiveProfiles.some((p) => p.id === activeProfileScope)) {
+      return activeProfileScope;
+    }
+    return 'all';
+  }, [activeProfileScope, effectiveProfiles]);
+
+  const activeProfile = useMemo(
+    () => (safeScope === 'all' ? null : effectiveProfiles.find((p) => p.id === safeScope) ?? null),
+    [safeScope, effectiveProfiles]
   );
 
-  const activeTransactions = useMemo(
+  const defaultWriteProfileId = useMemo(() => {
+    if (safeScope !== 'all') return safeScope;
+    return resolveEntityProfileId(undefined, effectiveProfiles);
+  }, [safeScope, effectiveProfiles]);
+
+  // Unfiltered active records (used for global orphan cleanup & recurrence sync)
+  const activeRecurrencesAll = useMemo(
+    () => (loading ? [] : filterActiveRecurrences(rawRecurrences, rawAccounts, rawCards)),
+    [loading, rawRecurrences, rawAccounts, rawCards]
+  );
+
+  const activeTransactionsAll = useMemo(
     () =>
       loading
         ? []
-        : filterActiveTransactions(transactions, accounts, cards, activeRecurrences),
-    [loading, transactions, accounts, cards, activeRecurrences]
+        : filterActiveTransactions(rawTransactions, rawAccounts, rawCards, activeRecurrencesAll),
+    [loading, rawTransactions, rawAccounts, rawCards, activeRecurrencesAll]
   );
 
-  const activeTransfers = useMemo(
-    () => (loading ? [] : filterActiveTransfers(transfers, accounts)),
-    [loading, transfers, accounts]
+  const activeTransfersAll = useMemo(
+    () => (loading ? [] : filterActiveTransfers(rawTransfers, rawAccounts)),
+    [loading, rawTransfers, rawAccounts]
   );
 
-  const activeInvoicePayments = useMemo(
-    () => (loading ? [] : filterActiveInvoicePayments(invoicePayments, cards)),
-    [loading, invoicePayments, cards]
+  const activeInvoicePaymentsAll = useMemo(
+    () => (loading ? [] : filterActiveInvoicePayments(rawInvoicePayments, rawCards)),
+    [loading, rawInvoicePayments, rawCards]
+  );
+
+  // Scoped collections based on selected profile (or 'all' for Conjunto)
+  const accounts = useMemo(
+    () => filterByProfileScope(rawAccounts, safeScope, effectiveProfiles),
+    [rawAccounts, safeScope, effectiveProfiles]
+  );
+
+  const cards = useMemo(
+    () => filterByProfileScope(rawCards, safeScope, effectiveProfiles),
+    [rawCards, safeScope, effectiveProfiles]
+  );
+
+  const recurrences = useMemo(
+    () => filterByProfileScope(activeRecurrencesAll, safeScope, effectiveProfiles),
+    [activeRecurrencesAll, safeScope, effectiveProfiles]
+  );
+
+  const transactions = useMemo(
+    () => filterByProfileScope(activeTransactionsAll, safeScope, effectiveProfiles),
+    [activeTransactionsAll, safeScope, effectiveProfiles]
+  );
+
+  const transfers = useMemo(
+    () => filterByProfileScope(activeTransfersAll, safeScope, effectiveProfiles),
+    [activeTransfersAll, safeScope, effectiveProfiles]
+  );
+
+  const invoicePayments = useMemo(
+    () =>
+      safeScope === 'all'
+        ? activeInvoicePaymentsAll
+        : filterActiveInvoicePayments(activeInvoicePaymentsAll, cards),
+    [safeScope, activeInvoicePaymentsAll, cards]
+  );
+
+  const budgets = useMemo(
+    () => filterByProfileScope(rawBudgets, safeScope, effectiveProfiles),
+    [rawBudgets, safeScope, effectiveProfiles]
+  );
+
+  const goals = useMemo(
+    () => filterByProfileScope(rawGoals, safeScope, effectiveProfiles),
+    [rawGoals, safeScope, effectiveProfiles]
+  );
+
+  const debts = useMemo(
+    () => filterByProfileScope(rawDebts, safeScope, effectiveProfiles),
+    [rawDebts, safeScope, effectiveProfiles]
+  );
+
+  const assets = useMemo(
+    () => filterByProfileScope(rawAssets, safeScope, effectiveProfiles),
+    [rawAssets, safeScope, effectiveProfiles]
   );
 
   const cleanedOrphansUidRef = useRef<string | null>(null);
 
-  // Clean up any pre-existing orphaned documents left in Firestore from past deletions
+  // Clean up any pre-existing orphaned documents left in Firestore from past deletions (runs on UNFILTERED raw data)
   useEffect(() => {
     if (!user || (!user.isAnonymous && !emailVerified)) {
       cleanedOrphansUidRef.current = null;
@@ -263,15 +435,15 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
     if (loading || cleanedOrphansUidRef.current === user.uid) return;
     cleanedOrphansUidRef.current = user.uid;
 
-    const activeRecIds = new Set(activeRecurrences.map((r) => r.id));
-    const activeTxIds = new Set(activeTransactions.map((t) => t.id));
-    const activeTransferIds = new Set(activeTransfers.map((t) => t.id));
-    const activeInvPayIds = new Set(activeInvoicePayments.map((p) => p.id));
+    const activeRecIds = new Set(activeRecurrencesAll.map((r) => r.id));
+    const activeTxIds = new Set(activeTransactionsAll.map((t) => t.id));
+    const activeTransferIds = new Set(activeTransfersAll.map((t) => t.id));
+    const activeInvPayIds = new Set(activeInvoicePaymentsAll.map((p) => p.id));
 
-    const orphanRecIds = recurrences.filter((r) => !activeRecIds.has(r.id)).map((r) => r.id);
-    const orphanTxIds = transactions.filter((t) => !activeTxIds.has(t.id)).map((t) => t.id);
-    const orphanTransferIds = transfers.filter((t) => !activeTransferIds.has(t.id)).map((t) => t.id);
-    const orphanInvPayIds = invoicePayments
+    const orphanRecIds = rawRecurrences.filter((r) => !activeRecIds.has(r.id)).map((r) => r.id);
+    const orphanTxIds = rawTransactions.filter((t) => !activeTxIds.has(t.id)).map((t) => t.id);
+    const orphanTransferIds = rawTransfers.filter((t) => !activeTransferIds.has(t.id)).map((t) => t.id);
+    const orphanInvPayIds = rawInvoicePayments
       .filter((p) => !activeInvPayIds.has(p.id))
       .map((p) => p.id);
 
@@ -294,27 +466,27 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
     loading,
     user,
     emailVerified,
-    recurrences,
-    transactions,
-    transfers,
-    invoicePayments,
-    activeRecurrences,
-    activeTransactions,
-    activeTransfers,
-    activeInvoicePayments,
+    rawRecurrences,
+    rawTransactions,
+    rawTransfers,
+    rawInvoicePayments,
+    activeRecurrencesAll,
+    activeTransactionsAll,
+    activeTransfersAll,
+    activeInvoicePaymentsAll,
   ]);
 
   const syncedBatchKeysRef = useRef<Set<string>>(new Set());
 
-  // Automatically propagate active recurrences into current month and next month
+  // Automatically propagate active recurrences into current month and next month (runs on UNFILTERED raw data)
   useEffect(() => {
     if (loading || !user || (!user.isAnonymous && !emailVerified)) return;
-    if (activeRecurrences.length === 0) return;
+    if (activeRecurrencesAll.length === 0) return;
 
     const currentMonth = getCurrentMonthKey();
     const nextMonth = shiftMonth(currentMonth, 1);
 
-    const needsSync = activeRecurrences.some((rec) => {
+    const needsSync = activeRecurrencesAll.some((rec) => {
       if (!rec.active) return false;
       if (rec.lastGeneratedMonth && rec.lastGeneratedMonth >= nextMonth) return false;
       const key = `${user.uid}__${rec.id}__${nextMonth}`;
@@ -323,7 +495,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
 
     if (!needsSync) return;
 
-    for (const rec of activeRecurrences) {
+    for (const rec of activeRecurrencesAll) {
       if (rec.active) {
         syncedBatchKeysRef.current.add(`${user.uid}__${rec.id}__${nextMonth}`);
       }
@@ -331,9 +503,9 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
 
     void syncRecurrencesThroughNextMonth(
       user.uid,
-      activeRecurrences,
-      activeTransactions,
-      cards
+      activeRecurrencesAll,
+      activeTransactionsAll,
+      rawCards
     ).catch((err) => {
       setDataError(
         err instanceof Error
@@ -341,7 +513,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
           : 'Não foi possível sincronizar recorrências para o próximo mês.'
       );
     });
-  }, [loading, user, emailVerified, activeRecurrences, activeTransactions, cards]);
+  }, [loading, user, emailVerified, activeRecurrencesAll, activeTransactionsAll, rawCards]);
 
   return (
     <FinanceDataContext.Provider
@@ -354,18 +526,35 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
         theme,
         toggleTheme,
         setThemeMode,
+        appearance,
+        updateAppearance,
+        resetAppearance,
+        profiles: effectiveProfiles,
+        activeProfileScope: safeScope,
+        activeProfile,
+        defaultWriteProfileId,
+        setActiveProfileScope,
         settings,
         accounts,
         categories,
         cards,
-        transactions: activeTransactions,
-        transfers: activeTransfers,
-        invoicePayments: activeInvoicePayments,
-        recurrences: activeRecurrences,
+        transactions,
+        transfers,
+        invoicePayments,
+        recurrences,
         budgets,
         goals,
         debts,
         assets,
+        allAccounts: rawAccounts,
+        allCards: rawCards,
+        allTransactions: activeTransactionsAll,
+        allTransfers: activeTransfersAll,
+        allRecurrences: activeRecurrencesAll,
+        allBudgets: rawBudgets,
+        allGoals: rawGoals,
+        allDebts: rawDebts,
+        allAssets: rawAssets,
       }}
     >
       {children}

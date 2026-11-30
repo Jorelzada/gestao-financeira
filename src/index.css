@@ -2,17 +2,89 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--gf-font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  --font-mono: var(--gf-font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, monospace);
+}
+
+:root {
+  --gf-accent: #2563EB;
+  --gf-accent-hover: #1D4ED8;
+  --gf-accent-soft: rgba(37, 99, 235, 0.11);
+  --gf-accent-soft-dark: rgba(37, 99, 235, 0.2);
+  --gf-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --gf-font-heading: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --gf-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --gf-canvas-bg: #F5F7FA;
+  --gf-radius-card: 12px;
+  --gf-radius-control: 8px;
+  --gf-main-pad: 1.5rem;
 }
 
 @layer base {
   html {
-    font-family: var(--font-sans);
+    font-family: var(--gf-font-sans);
+  }
+
+  body {
+    background-color: var(--gf-canvas-bg);
+  }
+
+  h1, h2, h3 {
+    font-family: var(--gf-font-heading);
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Dynamic accent & surface overrides driven by Personalization tab */
+.gf-canvas {
+  background-color: var(--gf-canvas-bg);
+}
+
+.gf-accent-btn {
+  background-color: var(--gf-accent) !important;
+  color: #ffffff !important;
+}
+
+.gf-accent-btn:hover {
+  background-color: var(--gf-accent-hover) !important;
+}
+
+.gf-accent-text {
+  color: var(--gf-accent) !important;
+}
+
+.gf-accent-soft-active {
+  background-color: var(--gf-accent-soft) !important;
+  color: var(--gf-accent) !important;
+}
+
+.dark .gf-accent-soft-active {
+  background-color: var(--gf-accent-soft-dark) !important;
+  color: #ffffff !important;
+}
+
+.gf-accent-border {
+  border-color: var(--gf-accent) !important;
+}
+
+.rounded-xl {
+  border-radius: var(--gf-radius-card);
+}
+
+.rounded-lg {
+  border-radius: var(--gf-radius-control);
+}
+
+html[data-density="compact"] main {
+  padding: 1rem;
+}
+
+@media (min-width: 1024px) {
+  html[data-density="spacious"] main {
+    padding: 2.25rem;
   }
 }
 

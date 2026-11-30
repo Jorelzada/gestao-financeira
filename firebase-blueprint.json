@@ -2,7 +2,7 @@
   "entities": {
     "UserSettings": {
       "title": "UserSettings",
-      "description": "Non-sensitive user preferences and workspace initialization state.",
+      "description": "Non-sensitive user preferences, appearance theme config, active profile scope, and workspace initialization state.",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -10,10 +10,37 @@
         "theme": { "type": "string", "enum": ["light", "dark"] },
         "currency": { "type": "string", "enum": ["BRL"] },
         "seededDefaults": { "type": "boolean" },
+        "activeProfileScope": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appearance": {
+          "type": "object",
+          "properties": {
+            "presetId": { "type": "string", "enum": ["classic_blue", "emerald_exec", "ocean_deep", "amber_warm", "slate_editorial", "plum_studio", "custom"] },
+            "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "fontPairing": { "type": "string", "enum": ["jakarta", "dm_sans", "manrope", "outfit", "fraunces_jakarta"] },
+            "surfaceStyle": { "type": "string", "enum": ["default", "warm", "crisp", "slate"] },
+            "radiusStyle": { "type": "string", "enum": ["sharp", "rounded", "soft"] },
+            "density": { "type": "string", "enum": ["compact", "comfortable", "spacious"] }
+          },
+          "required": ["presetId", "accentColor", "fontPairing", "surfaceStyle", "radiusStyle", "density"]
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "displayAlias", "theme", "currency", "seededDefaults", "createdAt", "updatedAt"]
+    },
+    "FinanceProfile": {
+      "title": "FinanceProfile",
+      "description": "User-defined financial context profile (e.g., Personal, Professional, or custom named workspace).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "kind": { "type": "string", "enum": ["personal", "business", "custom"] },
+        "color": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "kind", "color", "createdAt", "updatedAt"]
     },
     "Account": {
       "title": "Account",
@@ -21,6 +48,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 60 },
         "institution": { "type": "string", "minLength": 0, "maxLength": 60 },
         "type": { "type": "string", "enum": ["checking", "savings", "wallet", "investment"] },
@@ -53,6 +81,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 60 },
         "brand": { "type": "string", "minLength": 1, "maxLength": 30 },
         "limitCents": { "type": "integer" },
@@ -71,6 +100,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "type": { "type": "string", "enum": ["income", "expense"] },
         "description": { "type": "string", "minLength": 1, "maxLength": 120 },
         "amountCents": { "type": "integer" },
@@ -102,6 +132,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "fromAccountId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "toAccountId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "amountCents": { "type": "integer" },
@@ -134,6 +165,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "type": { "type": "string", "enum": ["income", "expense"] },
         "description": { "type": "string", "minLength": 1, "maxLength": 120 },
         "amountCents": { "type": "integer" },
@@ -160,6 +192,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "month": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^\\d{4}-\\d{2}$" },
         "limitCents": { "type": "integer" },
@@ -174,6 +207,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "targetCents": { "type": "integer" },
         "currentCents": { "type": "integer" },
@@ -191,6 +225,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "creditor": { "type": "string", "minLength": 1, "maxLength": 60 },
         "totalCents": { "type": "integer" },
@@ -214,6 +249,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "category": { "type": "string", "enum": ["fixed_income", "equities", "real_estate", "vehicle", "reserve", "other"] },
         "valueCents": { "type": "integer" },
@@ -228,7 +264,11 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserSettings" },
-      "description": "User non-sensitive profile and application preferences."
+      "description": "User non-sensitive profile, appearance, and application preferences."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/FinanceProfile" },
+      "description": "User-defined personal, professional, or custom financial context profiles."
     },
     "/users/{userId}/accounts/{accountId}": {
       "schema": { "$ref": "#/entities/Account" },

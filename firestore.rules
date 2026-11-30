@@ -58,23 +58,49 @@ service cloud.firestore {
              incoming().updatedAt == request.time;
     }
 
+    function isValidAppearance(app) {
+      return app is map &&
+             app.keys().hasAll(['presetId', 'accentColor', 'fontPairing', 'surfaceStyle', 'radiusStyle', 'density']) &&
+             app.keys().hasOnly(['presetId', 'accentColor', 'fontPairing', 'surfaceStyle', 'radiusStyle', 'density']) &&
+             app.presetId in ['classic_blue', 'emerald_exec', 'ocean_deep', 'amber_warm', 'slate_editorial', 'plum_studio', 'custom'] &&
+             isValidHexColor(app.accentColor) &&
+             app.fontPairing in ['jakarta', 'dm_sans', 'manrope', 'outfit', 'fraunces_jakarta'] &&
+             app.surfaceStyle in ['default', 'warm', 'crisp', 'slate'] &&
+             app.radiusStyle in ['sharp', 'rounded', 'soft'] &&
+             app.density in ['compact', 'comfortable', 'spacious'];
+    }
+
     // --- Entity Validation Blueprints ---
     function isValidUserSettings(data, userId) {
       return data.keys().hasAll(['userId', 'displayAlias', 'theme', 'currency', 'seededDefaults', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'displayAlias', 'theme', 'currency', 'seededDefaults', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'displayAlias', 'theme', 'currency', 'seededDefaults', 'appearance', 'activeProfileScope', 'createdAt', 'updatedAt']) &&
              data.userId == userId &&
              data.displayAlias is string && data.displayAlias.size() >= 1 && data.displayAlias.size() <= 60 &&
              data.theme in ['light', 'dark'] &&
              data.currency in ['BRL'] &&
              data.seededDefaults is bool &&
+             (!('appearance' in data) || isValidAppearance(data.appearance)) &&
+             (!('activeProfileScope' in data) || isValidId(data.activeProfileScope)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'kind', 'color', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'name', 'kind', 'color', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.kind in ['personal', 'business', 'custom'] &&
+             isValidHexColor(data.color) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;
     }
 
     function isValidAccount(data, userId) {
       return data.keys().hasAll(['userId', 'name', 'institution', 'type', 'initialBalanceCents', 'color', 'archived', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'name', 'institution', 'type', 'initialBalanceCents', 'color', 'archived', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'profileId', 'name', 'institution', 'type', 'initialBalanceCents', 'color', 'archived', 'createdAt', 'updatedAt']) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
              data.institution is string && data.institution.size() <= 60 &&
              data.type in ['checking', 'savings', 'wallet', 'investment'] &&
@@ -99,8 +125,9 @@ service cloud.firestore {
 
     function isValidCreditCard(data, userId) {
       return data.keys().hasAll(['userId', 'name', 'brand', 'limitCents', 'closingDay', 'dueDay', 'color', 'archived', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'name', 'brand', 'limitCents', 'closingDay', 'dueDay', 'color', 'archived', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'profileId', 'name', 'brand', 'limitCents', 'closingDay', 'dueDay', 'color', 'archived', 'createdAt', 'updatedAt']) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
              data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 30 &&
              isSafeInt(data.limitCents, 0, 100000000000) &&
@@ -120,12 +147,13 @@ service cloud.firestore {
                'recurrenceId', 'notes', 'createdAt', 'updatedAt'
              ]) &&
              data.keys().hasOnly([
-               'userId', 'type', 'description', 'amountCents', 'date', 'categoryId',
+               'userId', 'profileId', 'type', 'description', 'amountCents', 'date', 'categoryId',
                'paymentMethod', 'accountId', 'cardId', 'invoiceMonth', 'status',
                'installmentGroupId', 'installmentNumber', 'totalInstallments',
                'recurrenceId', 'notes', 'createdAt', 'updatedAt'
              ]) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              data.type in ['income', 'expense'] &&
              data.description is string && data.description.size() >= 1 && data.description.size() <= 120 &&
              isSafeInt(data.amountCents, 1, 100000000000) &&
@@ -152,8 +180,9 @@ service cloud.firestore {
 
     function isValidTransfer(data, userId) {
       return data.keys().hasAll(['userId', 'fromAccountId', 'toAccountId', 'amountCents', 'date', 'description', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'fromAccountId', 'toAccountId', 'amountCents', 'date', 'description', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'profileId', 'fromAccountId', 'toAccountId', 'amountCents', 'date', 'description', 'createdAt', 'updatedAt']) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              isValidId(data.fromAccountId) &&
              isValidId(data.toAccountId) &&
              data.fromAccountId != data.toAccountId &&
@@ -184,11 +213,12 @@ service cloud.firestore {
                'active', 'lastGeneratedMonth', 'createdAt', 'updatedAt'
              ]) &&
              data.keys().hasOnly([
-               'userId', 'type', 'description', 'amountCents', 'categoryId',
+               'userId', 'profileId', 'type', 'description', 'amountCents', 'categoryId',
                'paymentMethod', 'accountId', 'cardId', 'dayOfMonth', 'frequency',
                'active', 'lastGeneratedMonth', 'createdAt', 'updatedAt'
              ]) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              data.type in ['income', 'expense'] &&
              data.description is string && data.description.size() >= 1 && data.description.size() <= 120 &&
              isSafeInt(data.amountCents, 1, 100000000000) &&
@@ -211,8 +241,9 @@ service cloud.firestore {
 
     function isValidBudget(data, userId) {
       return data.keys().hasAll(['userId', 'categoryId', 'month', 'limitCents', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'categoryId', 'month', 'limitCents', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'profileId', 'categoryId', 'month', 'limitCents', 'createdAt', 'updatedAt']) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              isValidId(data.categoryId) &&
              isValidMonthStr(data.month) &&
              isSafeInt(data.limitCents, 1, 100000000000) &&
@@ -222,8 +253,9 @@ service cloud.firestore {
 
     function isValidGoal(data, userId) {
       return data.keys().hasAll(['userId', 'name', 'targetCents', 'currentCents', 'targetDate', 'color', 'status', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'name', 'targetCents', 'currentCents', 'targetDate', 'color', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'profileId', 'name', 'targetCents', 'currentCents', 'targetDate', 'color', 'status', 'createdAt', 'updatedAt']) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
              isSafeInt(data.targetCents, 1, 100000000000) &&
              isSafeInt(data.currentCents, 0, 100000000000) &&
@@ -241,11 +273,12 @@ service cloud.firestore {
                'createdAt', 'updatedAt'
              ]) &&
              data.keys().hasOnly([
-               'userId', 'name', 'creditor', 'totalCents', 'remainingCents',
+               'userId', 'profileId', 'name', 'creditor', 'totalCents', 'remainingCents',
                'monthlyPaymentCents', 'interestRatePercent', 'dueDay', 'status',
                'createdAt', 'updatedAt'
              ]) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
              data.creditor is string && data.creditor.size() >= 1 && data.creditor.size() <= 60 &&
              isSafeInt(data.totalCents, 1, 100000000000) &&
@@ -260,8 +293,9 @@ service cloud.firestore {
 
     function isValidAsset(data, userId) {
       return data.keys().hasAll(['userId', 'name', 'category', 'valueCents', 'liquidity', 'notes', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'name', 'category', 'valueCents', 'liquidity', 'notes', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'profileId', 'name', 'category', 'valueCents', 'liquidity', 'notes', 'createdAt', 'updatedAt']) &&
              data.userId == userId &&
+             (!('profileId' in data) || isValidId(data.profileId)) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
              data.category in ['fixed_income', 'equities', 'real_estate', 'vehicle', 'reserve', 'other'] &&
              isSafeInt(data.valueCents, 0, 100000000000) &&
@@ -283,10 +317,29 @@ service cloud.firestore {
                        isValidUserSettings(incoming(), userId) &&
                        isImmutableMeta() && (
                          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['appearance', 'theme', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['appearance', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['activeProfileScope', 'updatedAt']) ||
                          incoming().diff(existing()).affectedKeys().hasOnly(['displayAlias', 'theme', 'updatedAt']) ||
                          incoming().diff(existing()).affectedKeys().hasOnly(['seededDefaults', 'updatedAt'])
                        );
       allow delete: if isValidId(userId) && isOwner(userId);
+
+      // --- Profiles (Personal / Professional / Custom) ---
+      match /profiles/{profileId} {
+        allow get: if isValidId(userId) && isValidId(profileId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(profileId) && isOwner(userId) &&
+                         isValidProfile(incoming(), userId) &&
+                         incoming().createdAt == request.time &&
+                         incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(profileId) && isOwner(userId) &&
+                         isValidProfile(incoming(), userId) &&
+                         isImmutableMeta() && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kind', 'color', 'updatedAt'])
+                         );
+        allow delete: if isValidId(userId) && isValidId(profileId) && isOwner(userId);
+      }
 
       // --- Accounts ---
       match /accounts/{accountId} {
@@ -300,6 +353,7 @@ service cloud.firestore {
                          isValidAccount(incoming(), userId) &&
                          isImmutableMeta() && (
                            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'institution', 'type', 'initialBalanceCents', 'color', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'name', 'institution', 'type', 'initialBalanceCents', 'color', 'updatedAt']) ||
                            incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'updatedAt'])
                          );
         allow delete: if isValidId(userId) && isValidId(accountId) && isOwner(userId);
@@ -333,6 +387,7 @@ service cloud.firestore {
                          isValidCreditCard(incoming(), userId) &&
                          isImmutableMeta() && (
                            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'brand', 'limitCents', 'closingDay', 'dueDay', 'color', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'name', 'brand', 'limitCents', 'closingDay', 'dueDay', 'color', 'updatedAt']) ||
                            incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'updatedAt'])
                          );
         allow delete: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
@@ -355,7 +410,8 @@ service cloud.firestore {
                          isValidTransaction(incoming(), userId) &&
                          isImmutableMeta() && (
                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
-                           incoming().diff(existing()).affectedKeys().hasOnly(['type', 'description', 'amountCents', 'date', 'categoryId', 'paymentMethod', 'accountId', 'cardId', 'invoiceMonth', 'status', 'notes', 'updatedAt'])
+                           incoming().diff(existing()).affectedKeys().hasOnly(['type', 'description', 'amountCents', 'date', 'categoryId', 'paymentMethod', 'accountId', 'cardId', 'invoiceMonth', 'status', 'notes', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'type', 'description', 'amountCents', 'date', 'categoryId', 'paymentMethod', 'accountId', 'cardId', 'invoiceMonth', 'status', 'notes', 'updatedAt'])
                          ) &&
                          existsAfter(/databases/$(database)/documents/users/$(userId)/categories/$(incoming().categoryId)) &&
                          (incoming().paymentMethod == 'account'
@@ -378,7 +434,8 @@ service cloud.firestore {
         allow update: if isValidId(userId) && isValidId(transferId) && isOwner(userId) &&
                          isValidTransfer(incoming(), userId) &&
                          isImmutableMeta() && (
-                           incoming().diff(existing()).affectedKeys().hasOnly(['fromAccountId', 'toAccountId', 'amountCents', 'date', 'description', 'updatedAt'])
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fromAccountId', 'toAccountId', 'amountCents', 'date', 'description', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'fromAccountId', 'toAccountId', 'amountCents', 'date', 'description', 'updatedAt'])
                          ) &&
                          existsAfter(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().fromAccountId)) &&
                          existsAfter(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().toAccountId));
@@ -417,7 +474,8 @@ service cloud.firestore {
                          isImmutableMeta() && (
                            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']) ||
                            incoming().diff(existing()).affectedKeys().hasOnly(['lastGeneratedMonth', 'updatedAt']) ||
-                           incoming().diff(existing()).affectedKeys().hasOnly(['type', 'description', 'amountCents', 'categoryId', 'paymentMethod', 'accountId', 'cardId', 'dayOfMonth', 'frequency', 'active', 'updatedAt'])
+                           incoming().diff(existing()).affectedKeys().hasOnly(['type', 'description', 'amountCents', 'categoryId', 'paymentMethod', 'accountId', 'cardId', 'dayOfMonth', 'frequency', 'active', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'type', 'description', 'amountCents', 'categoryId', 'paymentMethod', 'accountId', 'cardId', 'dayOfMonth', 'frequency', 'active', 'updatedAt'])
                          ) &&
                          existsAfter(/databases/$(database)/documents/users/$(userId)/categories/$(incoming().categoryId)) &&
                          (incoming().paymentMethod == 'account'
@@ -440,7 +498,8 @@ service cloud.firestore {
                          isValidBudget(incoming(), userId) &&
                          isImmutableMeta() && (
                            incoming().diff(existing()).affectedKeys().hasOnly(['limitCents', 'updatedAt']) ||
-                           incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'month', 'limitCents', 'updatedAt'])
+                           incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'month', 'limitCents', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'categoryId', 'month', 'limitCents', 'updatedAt'])
                          ) &&
                          existsAfter(/databases/$(database)/documents/users/$(userId)/categories/$(incoming().categoryId));
         allow delete: if isValidId(userId) && isValidId(budgetId) && isOwner(userId);
@@ -459,6 +518,7 @@ service cloud.firestore {
                          isImmutableMeta() && (
                            (existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['currentCents', 'status', 'updatedAt'])) ||
                            (existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetCents', 'targetDate', 'color', 'status', 'updatedAt'])) ||
+                           (existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'name', 'targetCents', 'targetDate', 'color', 'status', 'updatedAt'])) ||
                            (existing().status == 'completed' && incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'targetCents', 'updatedAt']))
                          );
         allow delete: if isValidId(userId) && isValidId(goalId) && isOwner(userId);
@@ -477,6 +537,7 @@ service cloud.firestore {
                          isImmutableMeta() && (
                            (existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['remainingCents', 'status', 'updatedAt'])) ||
                            (existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'creditor', 'totalCents', 'remainingCents', 'monthlyPaymentCents', 'interestRatePercent', 'dueDay', 'status', 'updatedAt'])) ||
+                           (existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'name', 'creditor', 'totalCents', 'remainingCents', 'monthlyPaymentCents', 'interestRatePercent', 'dueDay', 'status', 'updatedAt'])) ||
                            (existing().status == 'paid' && incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'remainingCents', 'updatedAt']))
                          );
         allow delete: if isValidId(userId) && isValidId(debtId) && isOwner(userId);
@@ -493,7 +554,8 @@ service cloud.firestore {
         allow update: if isValidId(userId) && isValidId(assetId) && isOwner(userId) &&
                          isValidAsset(incoming(), userId) &&
                          isImmutableMeta() && (
-                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'valueCents', 'liquidity', 'notes', 'updatedAt'])
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'valueCents', 'liquidity', 'notes', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'name', 'category', 'valueCents', 'liquidity', 'notes', 'updatedAt'])
                          );
         allow delete: if isValidId(userId) && isValidId(assetId) && isOwner(userId);
       }

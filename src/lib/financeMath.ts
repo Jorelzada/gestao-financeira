@@ -5,6 +5,7 @@ import type {
   Category,
   CreditCard,
   Debt,
+  FinanceProfile,
   InstallmentGroupSummary,
   InvoicePayment,
   Recurrence,
@@ -14,6 +15,28 @@ import type {
 } from '../types/finance';
 
 export const MAX_SAFE_CENTS = 100_000_000_000;
+export const DEFAULT_PERSONAL_PROFILE_ID = 'prof_personal';
+export const DEFAULT_BUSINESS_PROFILE_ID = 'prof_business';
+
+export function resolveEntityProfileId(
+  profileId: string | undefined,
+  profiles: FinanceProfile[]
+): string {
+  if (profileId && profileId.trim()) {
+    return profileId;
+  }
+  const personal = profiles.find((p) => p.kind === 'personal');
+  return personal?.id || profiles[0]?.id || DEFAULT_PERSONAL_PROFILE_ID;
+}
+
+export function filterByProfileScope<T extends { profileId?: string }>(
+  items: T[],
+  scope: string,
+  profiles: FinanceProfile[]
+): T[] {
+  if (!scope || scope === 'all') return items;
+  return items.filter((item) => resolveEntityProfileId(item.profileId, profiles) === scope);
+}
 
 export function formatCentsToBRL(cents: number): string {
   const safeCents = Number.isFinite(cents) ? Math.round(cents) : 0;

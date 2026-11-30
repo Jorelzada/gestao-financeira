@@ -8,6 +8,7 @@ import {
   formatCentsToInput,
   getTodayDateStr,
   parseBRLToCents,
+  resolveEntityProfileId,
 } from '../lib/financeMath';
 import {
   createDebt,
@@ -19,9 +20,17 @@ import type { Debt } from '../types/finance';
 
 export function DebtsPage() {
   const { user } = useAuth();
-  const { debts, accounts, categories } = useFinanceData();
+  const {
+    debts,
+    allAccounts,
+    categories,
+    profiles,
+    activeProfileScope,
+    defaultWriteProfileId,
+  } = useFinanceData();
 
-  const activeAccounts = accounts.filter((a) => !a.archived);
+  const profileMap = new Map(profiles.map((p) => [p.id, p]));
+  const activeAccounts = allAccounts.filter((a) => !a.archived);
   const expenseCategories = categories.filter((c) => c.type === 'expense');
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -30,6 +39,7 @@ export function DebtsPage() {
   const [deleting, setDeleting] = useState<Debt | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [name, setName] = useState('');
   const [creditor, setCreditor] = useState('');
   const [totalText, setTotalText] = useState('');
@@ -46,6 +56,7 @@ export function DebtsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setProfileId(defaultWriteProfileId);
     setName('');
     setCreditor('');
     setTotalText('');
@@ -58,6 +69,7 @@ export function DebtsPage() {
 
   const openEdit = (d: Debt) => {
     setEditing(d);
+    setProfileId(resolveEntityProfileId(d.profileId, profiles));
     setName(d.name);
     setCreditor(d.creditor);
     setTotalText(formatCentsToInput(d.totalCents));
@@ -69,6 +81,11 @@ export function DebtsPage() {
   };
 
   const openPayModal = (d: Debt) => {
+    const debtPid = resolveEntityProfileId(d.profileId, profiles);
+    const profAccounts = activeAccounts.filter(
+      (a) => resolveEntityProfileId(a.profileId, profiles) === debtPid
+    );
+    const preferredAccount = profAccounts[0] || activeAccounts[0];
     setPayingDebt(d);
     setPayAmountText(
       formatCentsToInput(
@@ -78,7 +95,7 @@ export function DebtsPage() {
       )
     );
     setCreateTx(activeAccounts.length > 0 && expenseCategories.length > 0);
-    setPayAccountId(activeAccounts[0]?.id || '');
+    setPayAccountId(preferredAccount?.id || '');
     setPayCategoryId(expenseCategories[0]?.id || '');
     setPayDate(getTodayDateStr());
   };
@@ -94,6 +111,7 @@ export function DebtsPage() {
     setBusy(true);
     try {
       const payload = {
+        profileId,
         name: name.trim(),
         creditor: creditor.trim(),
         totalCents,
@@ -202,6 +220,9 @@ export function DebtsPage() {
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Credor: {d.creditor} · Vence dia {d.dueDay} · Juros {d.interestRatePercent}% a.m.
+                        {activeProfileScope === 'all'
+                          ? ` · ${profileMap.get(resolveEntityProfileId(d.profileId, profiles))?.name ?? 'Pessoal'}`
+                          : ''}
                       </p>
                     </div>
                   </div>
@@ -274,6 +295,23 @@ export function DebtsPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

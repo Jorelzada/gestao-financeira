@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  Briefcase,
   Calendar,
   CheckCircle2,
   CreditCard,
@@ -13,6 +14,7 @@ import {
   LayoutDashboard,
   Lock,
   Moon,
+  Palette,
   PiggyBank,
   Plus,
   Receipt,
@@ -24,6 +26,7 @@ import {
   Tag,
   Target,
   TrendingUp,
+  Upload,
   X,
 } from 'lucide-react';
 import type { NavSection } from '../components/AppShell';
@@ -212,6 +215,27 @@ const MODULE_GUIDES: GuideModuleItem[] = [
       'Consultar o histórico de transferências filtrado pelo mês selecionado.',
     ],
     actionLabel: 'Abrir Transferências',
+  },
+  {
+    id: 'import',
+    section: 'import',
+    category: 'movements',
+    categoryLabel: 'Movimentações',
+    title: 'Importar Extrato ou Fatura (Com Corte de Dados Sensíveis)',
+    summary:
+      'Lê arquivos CSV, OFX, TXT, PDF ou texto colado, corta automaticamente dados pessoais sensíveis e exibe uma lista com caixas de seleção para você decidir o que subir.',
+    icon: Upload,
+    steps: [
+      'Escolha o tipo de documento (Extrato Bancário ou Fatura de Cartão), o Perfil e a Conta ou Cartão de destino.',
+      'Envie o arquivo (CSV, OFX, PDF) ou cole as linhas; opcionalmente informe seu nome completo para removê-lo também das descrições.',
+      'Confira o painel de Auditoria de Privacidade e marque ou desmarque as caixas de seleção de cada lançamento antes de clicar em "Importar Selecionados".',
+    ],
+    capabilities: [
+      'Identificar, cortar e descartar automaticamente nome completo, CPF, CNPJ, RG, agência, conta, número de cartão, CVV, endereço, CEP, telefone e e-mail.',
+      'Processar tudo localmente no navegador sem jamais armazenar o arquivo original nem dados sensíveis no banco.',
+      'Editar data, descrição, categoria, tipo e valor de cada linha antes da importação e detectar possíveis duplicados.',
+    ],
+    actionLabel: 'Abrir Importação',
   },
   {
     id: 'cards',
@@ -403,6 +427,48 @@ const MODULE_GUIDES: GuideModuleItem[] = [
       'Baixar um arquivo JSON completo com todas as entidades do seu espaço financeiro.',
     ],
     actionLabel: 'Abrir Relatórios',
+  },
+  {
+    id: 'personalization',
+    section: 'personalization',
+    category: 'analytics',
+    categoryLabel: 'Aparência',
+    title: 'Personalização Visual',
+    summary:
+      'Escolha temas prontos com 1 clique ou personalize cores, modo claro/escuro, fontes, estilo de fundo, cantos e espaçamento.',
+    icon: Palette,
+    steps: [
+      'Acesse "Personalização" no menu lateral e clique em um dos Temas Prontos para mudar todo o visual na hora.',
+      'Se preferir, ajuste manualmente Modo Claro/Escuro, Cor Principal (inclusive cor personalizada), Tipografia, Cantos e Espaçamento.',
+      'Use "Restaurar Padrão Clássico" quando quiser voltar ao visual original com 1 clique.',
+    ],
+    capabilities: [
+      'Alternar entre 6 temas prontos com prévia visual instantânea.',
+      'Escolher cor principal por paletas ou seletor hexadecimal e combinar famílias tipográficas legíveis.',
+      'Salvar suas preferências automaticamente na conta para manter o mesmo estilo em qualquer acesso.',
+    ],
+    actionLabel: 'Abrir Personalização',
+  },
+  {
+    id: 'profiles',
+    section: 'accounts',
+    category: 'start',
+    categoryLabel: 'Estrutura',
+    title: 'Perfis Pessoal e Profissional (Separado ou Conjunto)',
+    summary:
+      'Permite separar ou unir finanças pessoais, empresariais e projetos dentro da mesma conta, com nomes livres definidos por você.',
+    icon: Briefcase,
+    steps: [
+      'No menu lateral esquerdo, em "Controle de Perfil", alterne com 1 clique entre "Conjunto (Todos)" ou um perfil específico (ex.: Pessoal ou Profissional).',
+      'Clique em "Gerenciar" ao lado de Controle de Perfil para renomear os perfis como preferir, trocar cores ou criar novos perfis.',
+      'Ao cadastrar contas, cartões, lançamentos, recorrências, orçamentos, metas, dívidas ou ativos, escolha em qual perfil deseja registrar.',
+    ],
+    capabilities: [
+      'Visualizar cada perfil isoladamente (Dashboard, Lançamentos, Cartões e Relatórios separados) ou tudo somado no modo Conjunto.',
+      'Renomear livremente os perfis (ex.: "Minha Empresa", "Consultoria", "Família") e criar perfis extras.',
+      'Importar extratos e faturas diretamente para o perfil Pessoal ou Profissional.',
+    ],
+    actionLabel: 'Ver Contas e Perfis',
   },
   {
     id: 'settings',

@@ -9,6 +9,7 @@ import {
   formatDateBR,
   getTodayDateStr,
   parseBRLToCents,
+  resolveEntityProfileId,
 } from '../lib/financeMath';
 import {
   createTransfer,
@@ -19,10 +20,19 @@ import type { Transfer } from '../types/finance';
 
 export function TransfersPage() {
   const { user } = useAuth();
-  const { accounts, transfers } = useFinanceData();
+  const {
+    accounts,
+    allAccounts,
+    transfers,
+    profiles,
+    activeProfileScope,
+    defaultWriteProfileId,
+  } = useFinanceData();
 
+  const profileMap = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
   const activeAccounts = accounts.filter((a) => !a.archived);
-  const accMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const allActiveAccounts = allAccounts.filter((a) => !a.archived);
+  const accMap = useMemo(() => new Map(allAccounts.map((a) => [a.id, a])), [allAccounts]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Transfer | null>(null);
@@ -30,6 +40,7 @@ export function TransfersPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [profileId, setProfileId] = useState(defaultWriteProfileId);
   const [fromAccountId, setFromAccountId] = useState('');
   const [toAccountId, setToAccountId] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -39,8 +50,10 @@ export function TransfersPage() {
   const openCreate = () => {
     setError(null);
     setEditing(null);
-    setFromAccountId(activeAccounts[0]?.id || '');
-    setToAccountId(activeAccounts[1]?.id || activeAccounts[0]?.id || '');
+    setProfileId(defaultWriteProfileId);
+    const list = activeAccounts.length >= 2 ? activeAccounts : allActiveAccounts;
+    setFromAccountId(list[0]?.id || '');
+    setToAccountId(list[1]?.id || list[0]?.id || '');
     setAmountText('');
     setDate(getTodayDateStr());
     setDescription('Transferência entre contas');
@@ -50,6 +63,7 @@ export function TransfersPage() {
   const openEdit = (tr: Transfer) => {
     setError(null);
     setEditing(tr);
+    setProfileId(resolveEntityProfileId(tr.profileId, profiles));
     setFromAccountId(tr.fromAccountId);
     setToAccountId(tr.toAccountId);
     setAmountText(formatCentsToInput(tr.amountCents));
@@ -81,6 +95,7 @@ export function TransfersPage() {
     try {
       if (editing) {
         await updateTransfer(user.uid, editing.id, {
+          profileId,
           fromAccountId,
           toAccountId,
           amountCents,
@@ -89,6 +104,7 @@ export function TransfersPage() {
         });
       } else {
         await createTransfer(user.uid, {
+          profileId,
           fromAccountId,
           toAccountId,
           amountCents,
@@ -184,6 +200,11 @@ export function TransfersPage() {
                         {accMap.get(tr.fromAccountId)?.name ?? 'Origem'}
                         <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                         {accMap.get(tr.toAccountId)?.name ?? 'Destino'}
+                        {activeProfileScope === 'all' && (
+                          <span className="text-slate-400 dark:text-slate-500">
+                            · {profileMap.get(resolveEntityProfileId(tr.profileId, profiles))?.name ?? 'Pessoal'}
+                          </span>
+                        )}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
@@ -229,6 +250,23 @@ export function TransfersPage() {
             </div>
           )}
 
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Perfil de Registro
+            </label>
+            <select
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -239,9 +277,9 @@ export function TransfersPage() {
                 onChange={(e) => setFromAccountId(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               >
-                {activeAccounts.map((acc) => (
+                {allActiveAccounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
-                    {acc.name}
+                    {acc.name} ({profileMap.get(resolveEntityProfileId(acc.profileId, profiles))?.name ?? 'Pessoal'})
                   </option>
                 ))}
               </select>
@@ -255,9 +293,9 @@ export function TransfersPage() {
                 onChange={(e) => setToAccountId(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               >
-                {activeAccounts.map((acc) => (
+                {allActiveAccounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
-                    {acc.name}
+                    {acc.name} ({profileMap.get(resolveEntityProfileId(acc.profileId, profiles))?.name ?? 'Pessoal'})
                   </option>
                 ))}
               </select>
