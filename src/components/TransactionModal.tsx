@@ -252,29 +252,34 @@ export function TransactionModal({
         )}
 
         {/* Type Segmented Control */}
-        <div className="grid grid-cols-2 gap-1 p-1 gf-segmented">
-          <button
-            type="button"
-            onClick={() => setType('expense')}
-            className={`py-2 text-xs font-semibold transition-colors ${
-              type === 'expense'
-                ? 'gf-segmented-active gf-text-danger'
-                : 'gf-text-muted'
-            }`}
-          >
-            Despesa
-          </button>
-          <button
-            type="button"
-            onClick={() => setType('income')}
-            className={`py-2 text-xs font-semibold transition-colors ${
-              type === 'income'
-                ? 'gf-segmented-active gf-text-success'
-                : 'gf-text-muted'
-            }`}
-          >
-            Receita
-          </button>
+        <div>
+          <label className="block text-xs font-medium gf-text-muted mb-1.5">
+            Tipo de Lançamento (Receita ou Despesa)
+          </label>
+          <div className="grid grid-cols-2 gap-1 p-1 gf-segmented">
+            <button
+              type="button"
+              onClick={() => setType('expense')}
+              className={`py-2 text-xs font-semibold transition-colors ${
+                type === 'expense'
+                  ? 'gf-segmented-active gf-text-danger'
+                  : 'gf-text-muted hover:gf-text'
+              }`}
+            >
+              Despesa (Saída)
+            </button>
+            <button
+              type="button"
+              onClick={() => setType('income')}
+              className={`py-2 text-xs font-semibold transition-colors ${
+                type === 'income'
+                  ? 'gf-segmented-active gf-text-success'
+                  : 'gf-text-muted hover:gf-text'
+              }`}
+            >
+              Receita (Entrada)
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
