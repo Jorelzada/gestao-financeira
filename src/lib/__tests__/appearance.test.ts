@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACCENT_SWATCHES,
   DEFAULT_DASHBOARD_WIDGET_ORDER,
   DEFAULT_STUDIO_APPEARANCE,
   STUDIO_THEMES,
@@ -13,6 +14,7 @@ import {
   resolveEffectiveThemeMode,
   sanitizeStudioAppearance,
 } from '../appearance';
+import { IDENTIFICATION_COLORS } from '../../components/ui/ColorPickerField';
 import type { StudioAppearancePreferences } from '../../types/finance';
 
 describe('appearance — Design System Tokens & Studio Preferences', () => {
@@ -220,5 +222,21 @@ describe('appearance — Design System Tokens & Studio Preferences', () => {
     expect(tokens.foreground).toBe('#000000');
     expect(tokens.border).toBe('#111827');
     expect(tokens.focus).toBe('#0F172A');
+  });
+
+  it('exposes broad identification and accent color palettes (>= 10 unique valid HEX colors)', () => {
+    expect(IDENTIFICATION_COLORS.length).toBeGreaterThanOrEqual(10);
+    const idHexes = IDENTIFICATION_COLORS.map((c) => c.hex);
+    expect(new Set(idHexes).size).toBe(idHexes.length);
+    for (const hex of idHexes) {
+      expect(isValidHexColor(hex)).toBe(true);
+    }
+
+    expect(ACCENT_SWATCHES.length).toBeGreaterThanOrEqual(10);
+    const accentHexes = ACCENT_SWATCHES.map((c) => c.hex);
+    expect(new Set(accentHexes).size).toBe(accentHexes.length);
+    for (const hex of accentHexes) {
+      expect(isValidHexColor(hex)).toBe(true);
+    }
   });
 });

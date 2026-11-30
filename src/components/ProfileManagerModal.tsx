@@ -9,17 +9,8 @@ import {
   updateFinanceProfile,
 } from '../services/firestoreService';
 import type { FinanceProfile, ProfileKind } from '../types/finance';
+import { ColorPickerField } from './ui/ColorPickerField';
 import { Modal } from './ui/Modal';
-
-const PROFILE_COLORS = [
-  '#2563EB',
-  '#059669',
-  '#0284C7',
-  '#7C3AED',
-  '#D97706',
-  '#BE123C',
-  '#0F172A',
-];
 
 const KIND_LABELS: Record<ProfileKind, string> = {
   personal: 'Pessoal',
@@ -228,24 +219,14 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-1.5">
-                        {PROFILE_COLORS.map((c) => (
-                          <button
-                            key={c}
-                            type="button"
-                            onClick={() => setEditColor(c)}
-                            aria-label={`Selecionar cor ${c}`}
-                            className={`w-6 h-6 rounded-md transition-transform ${
-                              editColor === c
-                                ? 'ring-2 ring-offset-2 ring-current scale-105'
-                                : ''
-                            }`}
-                            style={{ backgroundColor: c }}
-                          />
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-2">
+                    <div className="space-y-3">
+                      <ColorPickerField
+                        label="Cor de identificação"
+                        value={editColor}
+                        onChange={setEditColor}
+                        compact
+                      />
+                      <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
@@ -363,31 +344,23 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5">
-              {PROFILE_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setNewColor(c)}
-                  aria-label={`Cor ${c}`}
-                  className={`w-6 h-6 rounded-md transition-transform ${
-                    newColor === c
-                      ? 'ring-2 ring-offset-2 ring-current scale-105'
-                      : ''
-                  }`}
-                  style={{ backgroundColor: c }}
-                />
-              ))}
+          <div className="space-y-3">
+            <ColorPickerField
+              label="Cor de identificação"
+              value={newColor}
+              onChange={setNewColor}
+              compact
+            />
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={busy || !newName.trim()}
+                className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Adicionar Perfil
+              </button>
             </div>
-            <button
-              type="submit"
-              disabled={busy || !newName.trim()}
-              className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Adicionar Perfil
-            </button>
           </div>
         </form>
       </div>

@@ -793,6 +793,7 @@ export async function createTransactionOrInstallments(
     accountId: string;
     cardId: string;
     cardClosingDay?: number;
+    invoiceMonthOverride?: string;
     status: TransactionStatus;
     installmentsCount: number;
     notes: string;
@@ -801,6 +802,10 @@ export async function createTransactionOrInstallments(
   const count = clampInt(input.installmentsCount, 1, 120);
   const path = `users/${userId}/transactions`;
   const profileId = safeProfileId(input.profileId);
+  const validInvoiceOverride =
+    typeof input.invoiceMonthOverride === 'string' && /^\d{4}-\d{2}$/.test(input.invoiceMonthOverride)
+      ? input.invoiceMonthOverride
+      : '';
 
   try {
     const batch = writeBatch(db);
@@ -815,7 +820,11 @@ export async function createTransactionOrInstallments(
       const txDate = i === 0 ? input.date : addMonthsToDate(input.date, i);
       const isCard = input.paymentMethod === 'card' && input.type === 'expense';
       const invoiceMonth = isCard
-        ? computeInvoiceMonth(txDate, input.cardClosingDay ?? 10)
+        ? validInvoiceOverride
+          ? i === 0
+            ? validInvoiceOverride
+            : shiftMonth(validInvoiceOverride, i)
+          : computeInvoiceMonth(txDate, input.cardClosingDay ?? 10)
         : '';
 
       const descBase = clampStr(input.description, 105);
@@ -839,7 +848,7 @@ export async function createTransactionOrInstallments(
         installmentNumber: i + 1,
         totalInstallments: count,
         recurrenceId: '',
-        notes: clampStr(input.notes, 300),
+        notes: clampStr(input.notes ?? '', 300),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -945,14 +954,19 @@ export async function updateTransaction(
     accountId: string;
     cardId: string;
     cardClosingDay?: number;
+    invoiceMonthOverride?: string;
     status: TransactionStatus;
     notes: string;
   }
 ): Promise<void> {
   const path = `users/${userId}/transactions/${transactionId}`;
   const isCard = input.paymentMethod === 'card' && input.type === 'expense';
+  const validInvoiceOverride =
+    typeof input.invoiceMonthOverride === 'string' && /^\d{4}-\d{2}$/.test(input.invoiceMonthOverride)
+      ? input.invoiceMonthOverride
+      : '';
   const invoiceMonth = isCard
-    ? computeInvoiceMonth(input.date, input.cardClosingDay ?? 10)
+    ? validInvoiceOverride || computeInvoiceMonth(input.date, input.cardClosingDay ?? 10)
     : '';
   try {
     const payload: Record<string, unknown> = {
@@ -966,7 +980,7 @@ export async function updateTransaction(
       cardId: isCard ? input.cardId : '',
       invoiceMonth,
       status: input.status,
-      notes: clampStr(input.notes, 300),
+      notes: clampStr(input.notes ?? '', 300),
       updatedAt: serverTimestamp(),
     };
     if (input.profileId) {

@@ -87,6 +87,14 @@ export function ReportsPage() {
     )
     .reduce((s, t) => s + t.amountCents, 0);
 
+  const allPendingIncomes = transactions.filter(
+    (tx) => tx.type === 'income' && tx.status === 'pending'
+  );
+  const totalPendingIncomeCents = allPendingIncomes.reduce(
+    (sum, t) => sum + t.amountCents,
+    0
+  );
+
   const handleExportCSV = () => {
     const csv = generateTransactionsCSV(transactions, categories, accounts, cards);
     triggerDownload(`gestao-financeira-lancamentos-${activeMonth}.csv`, csv, 'text/csv;charset=utf-8;');
@@ -174,6 +182,11 @@ export function ReportsPage() {
           <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text-warning">
             {formatCentsToBRL(summary.pendingIncomeCents)}
           </p>
+          {totalPendingIncomeCents > summary.pendingIncomeCents && (
+            <p className="mt-1 text-[11px] gf-text-warning tabular-nums">
+              Total geral (todos os meses): {formatCentsToBRL(totalPendingIncomeCents)} ({allPendingIncomes.length})
+            </p>
+          )}
         </div>
         <div className="gf-card p-4">
           <p className="text-xs gf-text-muted">

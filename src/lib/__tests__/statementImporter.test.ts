@@ -745,6 +745,41 @@ describe('statementImporter — PII Sanitization & Parsing', () => {
     expect(pdfRes.detectedClosingBalanceCents).toBe(459358);
     expect(pdfRes.items).toHaveLength(1);
   });
+
+  it('identifies future-dated and scheduled/pending bank statement incomes as pending', () => {
+    const csv = [
+      'Data;Historico;Valor',
+      '05/12/2026;Salario Mensal;+4.500,00',
+      '10/11/2026;Recebimento Pix a receber cliente;+1.200,00',
+      '10/11/2026;Salario recebido;+3.000,00',
+    ].join('\n');
+
+    const res = parseStatementText(csv, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'extrato-futuro.csv',
+    });
+
+    expect(res.items).toHaveLength(3);
+    expect(res.items[0]).toMatchObject({
+      date: '2026-12-05',
+      type: 'income',
+      status: 'pending',
+      amountCents: 450000,
+    });
+    expect(res.items[1]).toMatchObject({
+      date: '2026-11-10',
+      type: 'income',
+      status: 'pending',
+      amountCents: 120000,
+    });
+    expect(res.items[2]).toMatchObject({
+      date: '2026-11-10',
+      type: 'income',
+      status: 'paid',
+      amountCents: 300000,
+    });
+  });
 });
 
 

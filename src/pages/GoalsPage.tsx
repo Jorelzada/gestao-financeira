@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pencil, Plus, Target, Trash2, TrendingUp } from 'lucide-react';
+import { ColorPickerField } from '../components/ui/ColorPickerField';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
@@ -18,8 +19,6 @@ import {
   updateGoalDetails,
 } from '../services/firestoreService';
 import type { Goal } from '../types/finance';
-
-const GOAL_COLORS = ['#2563EB', '#16A34A', '#7C3AED', '#EA580C', '#0284C7'];
 
 export function GoalsPage() {
   const { user } = useAuth();
@@ -335,25 +334,11 @@ export function GoalsPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium gf-text-muted mb-2">
-              Cor
-            </label>
-            <div className="flex gap-2">
-              {GOAL_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-lg transition-transform ${
-                    color === c ? 'ring-2 ring-offset-2 ring-[var(--gf-focus)] scale-105' : ''
-                  }`}
-                  style={{ backgroundColor: c }}
-                  aria-label={`Cor ${c}`}
-                />
-              ))}
-            </div>
-          </div>
+          <ColorPickerField
+            label="Cor de identificação"
+            value={color}
+            onChange={setColor}
+          />
 
           <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button

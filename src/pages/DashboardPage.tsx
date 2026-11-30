@@ -3,6 +3,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Calendar,
+  Clock,
   CreditCard as CardIcon,
   Landmark,
   Moon,
@@ -42,14 +43,17 @@ import {
   getTransactionMonthKey,
 } from '../lib/financeMath';
 import type { DashboardWidgetId } from '../types/finance';
+import type { TransactionsFilterPreset } from './TransactionsPage';
 
 interface DashboardPageProps {
   onNavigate: (section: NavSection) => void;
+  onNavigateToTransactions?: (preset: TransactionsFilterPreset) => void;
   onNewTransaction: () => void;
 }
 
 export function DashboardPage({
   onNavigate,
+  onNavigateToTransactions,
   onNewTransaction,
 }: DashboardPageProps) {
   const {
@@ -184,6 +188,28 @@ export function DashboardPage({
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 6);
 
+  const allPendingIncomes = transactions.filter(
+    (tx) => tx.type === 'income' && tx.status === 'pending'
+  );
+  const totalPendingIncomeCents = allPendingIncomes.reduce(
+    (sum, tx) => sum + tx.amountCents,
+    0
+  );
+  const hasOtherMonthPendingIncomes =
+    totalPendingIncomeCents > summary.pendingIncomeCents;
+
+  const openPendingIncomesView = () => {
+    if (onNavigateToTransactions) {
+      onNavigateToTransactions({
+        typeFilter: 'income',
+        statusFilter: 'pending',
+        periodMode: summary.pendingIncomeCents > 0 && !hasOtherMonthPendingIncomes ? 'active_month' : 'all',
+      });
+    } else {
+      onNavigate('transactions');
+    }
+  };
+
   const monthBudgets = budgets.filter((b) => b.month === targetMonth);
 
   const spentByCategory = new Map<string, number>();
@@ -252,13 +278,32 @@ export function DashboardPage({
                 {formatCentsToBRL(summary.incomeCents)}
               </p>
               {!isMinimal && (
-                <div className="mt-1.5 flex items-center justify-between gap-2 text-xs tabular-nums">
-                  <span className="gf-text-success font-medium">
-                    Recebida: {formatCentsToBRL(summary.paidIncomeCents)}
-                  </span>
-                  <span className="gf-text-warning font-medium">
-                    Pendente: {formatCentsToBRL(summary.pendingIncomeCents)}
-                  </span>
+                <div className="mt-1.5 space-y-1 text-xs tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="gf-text-success font-medium">
+                      Recebida: {formatCentsToBRL(summary.paidIncomeCents)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={openPendingIncomesView}
+                      className="gf-text-warning font-medium hover:underline text-right"
+                      title="Ver receitas pendentes (a receber)"
+                    >
+                      Pendente: {formatCentsToBRL(summary.pendingIncomeCents)}
+                    </button>
+                  </div>
+                  {hasOtherMonthPendingIncomes && (
+                    <button
+                      type="button"
+                      onClick={openPendingIncomesView}
+                      className="w-full text-left text-[11px] gf-text-warning hover:underline flex items-center gap-1"
+                    >
+                      <Clock className="w-3 h-3 shrink-0" />
+                      <span>
+                        Total a receber (geral): {formatCentsToBRL(totalPendingIncomeCents)} ({allPendingIncomes.length})
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -354,9 +399,18 @@ export function DashboardPage({
                   />
                   {studioPrefs.charts.showLegend && <Legend />}
                   <Bar
-                    dataKey="receitas"
-                    name="Receitas"
+                    dataKey="receitasRecebidas"
+                    name="Receitas Recebidas"
+                    stackId="income"
                     fill={designTokens.incomeColor}
+                    fillOpacity={barOpacity}
+                    radius={chartRadius}
+                  />
+                  <Bar
+                    dataKey="receitasPendentes"
+                    name="Receitas Pendentes (A receber)"
+                    stackId="income"
+                    fill={designTokens.warning}
                     fillOpacity={barOpacity}
                     radius={chartRadius}
                   />
@@ -528,6 +582,7 @@ export function DashboardPage({
                   <tbody>
                     {periodTransactions.map((tx) => {
                       const cat = catMap.get(tx.categoryId);
+                      const isPendingIncome = tx.type === 'income' && tx.status === 'pending';
                       const statusLabel =
                         tx.status === 'paid'
                           ? tx.type === 'income'
@@ -549,16 +604,29 @@ export function DashboardPage({
                               {cat?.name ?? 'Outros'}
                             </td>
                           )}
-                          <td
-                            className={`px-2 text-xs font-medium whitespace-nowrap ${
-                              tx.status === 'paid' ? 'gf-text-success' : 'gf-text-warning'
-                            }`}
-                          >
-                            {statusLabel}
+                          <td className="px-2 text-xs font-medium whitespace-nowrap">
+                            {isPendingIncome ? (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded gf-bg-warning-soft gf-text-warning">
+                                <Clock className="w-3 h-3" />
+                                {statusLabel}
+                              </span>
+                            ) : (
+                              <span
+                                className={
+                                  tx.status === 'paid' ? 'gf-text-success' : 'gf-text-warning'
+                                }
+                              >
+                                {statusLabel}
+                              </span>
+                            )}
                           </td>
                           <td
                             className={`px-2 text-right font-mono tabular-nums font-medium whitespace-nowrap ${
-                              tx.type === 'income' ? 'gf-text-success' : 'gf-text-danger'
+                              isPendingIncome
+                                ? 'gf-text-warning'
+                                : tx.type === 'income'
+                                  ? 'gf-text-success'
+                                  : 'gf-text-danger'
                             }`}
                           >
                             {tx.type === 'income' ? '+' : '-'}
@@ -571,6 +639,27 @@ export function DashboardPage({
                 </table>
               </div>
             )}
+
+            {allPendingIncomes.length > 0 &&
+              !periodTransactions.some((t) => t.type === 'income' && t.status === 'pending') && (
+                <div className="mt-4 pt-3 border-t gf-border-base flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 gf-text-warning font-medium">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    {allPendingIncomes.length}{' '}
+                    {allPendingIncomes.length === 1
+                      ? 'receita pendente a receber'
+                      : 'receitas pendentes a receber'}{' '}
+                    ({formatCentsToBRL(totalPendingIncomeCents)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openPendingIncomesView}
+                    className="text-xs font-medium gf-text-primary hover:underline whitespace-nowrap"
+                  >
+                    Ver receitas pendentes
+                  </button>
+                </div>
+              )}
           </div>
         );
 

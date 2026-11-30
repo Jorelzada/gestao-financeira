@@ -31,7 +31,7 @@ import { PersonalizationPage } from './pages/PersonalizationPage';
 import { RecurrencesPage } from './pages/RecurrencesPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { TransactionsPage } from './pages/TransactionsPage';
+import { TransactionsPage, type TransactionsFilterPreset } from './pages/TransactionsPage';
 import { TransfersPage } from './pages/TransfersPage';
 
 function EmailVerificationGate() {
@@ -301,6 +301,13 @@ function AuthenticatedWorkspace() {
   const { dataError, clearDataError } = useFinanceData();
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [quickModalOpen, setQuickModalOpen] = useState(false);
+  const [transactionsPreset, setTransactionsPreset] =
+    useState<TransactionsFilterPreset | null>(null);
+
+  const navigateToTransactionsWithPreset = (preset: TransactionsFilterPreset) => {
+    setTransactionsPreset(preset);
+    setActiveSection('transactions');
+  };
 
   if (!authReady) {
     return (
@@ -326,11 +333,17 @@ function AuthenticatedWorkspace() {
         return (
           <DashboardPage
             onNavigate={setActiveSection}
+            onNavigateToTransactions={navigateToTransactionsWithPreset}
             onNewTransaction={() => setQuickModalOpen(true)}
           />
         );
       case 'transactions':
-        return <TransactionsPage />;
+        return (
+          <TransactionsPage
+            initialFilter={transactionsPreset}
+            onConsumeInitialFilter={() => setTransactionsPreset(null)}
+          />
+        );
       case 'transfers':
         return <TransfersPage />;
       case 'import':

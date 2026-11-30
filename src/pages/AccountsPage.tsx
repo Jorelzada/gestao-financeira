@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Archive, Landmark, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ColorPickerField } from '../components/ui/ColorPickerField';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
@@ -26,8 +27,6 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   wallet: 'Carteira / Dinheiro',
   investment: 'Conta Investimento',
 };
-
-const COLOR_OPTIONS = ['#2563EB', '#16A34A', '#0F172A', '#7C3AED', '#EA580C', '#0284C7'];
 
 export function AccountsPage() {
   const { user } = useAuth();
@@ -446,25 +445,11 @@ export function AccountsPage() {
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-medium gf-text-muted mb-2">
-              Cor de identificação
-            </label>
-            <div className="flex items-center gap-2">
-              {COLOR_OPTIONS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-lg transition-transform ${
-                    color === c ? 'ring-2 ring-offset-2 ring-[var(--gf-focus)] scale-105' : ''
-                  }`}
-                  style={{ backgroundColor: c }}
-                  aria-label={`Cor ${c}`}
-                />
-              ))}
-            </div>
-          </div>
+          <ColorPickerField
+            label="Cor de identificação"
+            value={color}
+            onChange={setColor}
+          />
 
           <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button

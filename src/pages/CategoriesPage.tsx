@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pencil, Plus, Tag, Trash2 } from 'lucide-react';
+import { ColorPickerField } from '../components/ui/ColorPickerField';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
@@ -9,19 +10,6 @@ import {
   updateCategory,
 } from '../services/firestoreService';
 import type { Category, TransactionType } from '../types/finance';
-
-const COLOR_PALETTE = [
-  '#2563EB',
-  '#16A34A',
-  '#DC2626',
-  '#EA580C',
-  '#7C3AED',
-  '#0284C7',
-  '#D97706',
-  '#DB2777',
-  '#4F46E5',
-  '#64748B',
-];
 
 export function CategoriesPage() {
   const { user } = useAuth();
@@ -212,25 +200,11 @@ export function CategoriesPage() {
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium gf-text-muted mb-2">
-              Cor
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {COLOR_PALETTE.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-lg transition-transform ${
-                    color === c ? 'ring-2 ring-offset-2 ring-[var(--gf-focus)] scale-105' : ''
-                  }`}
-                  style={{ backgroundColor: c }}
-                  aria-label={`Cor ${c}`}
-                />
-              ))}
-            </div>
-          </div>
+          <ColorPickerField
+            label="Cor de identificação"
+            value={color}
+            onChange={setColor}
+          />
 
           <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button

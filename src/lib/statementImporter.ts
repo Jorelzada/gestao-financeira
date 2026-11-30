@@ -932,6 +932,13 @@ function classifyDrafts(
       }
     }
 
+    const isPendingEntry =
+      mode === 'bank_statement' &&
+      (draft.date > getTodayDateStr() ||
+        /\b(agendad[oa]|agendamento|programad[oa]|a\s+receber|pendente|previst[oa]|previsao|a\s+compensar|a\s+liberar|lancamento\s+futuro|credito\s+futuro|recebimento\s+futuro)\b/.test(
+          normDesc
+        ));
+
     return {
       tempId: `${batchId}_${index}_${draft.date}_${Math.abs(draft.signedCents)}`,
       selected: !isCardPaymentLine,
@@ -940,7 +947,7 @@ function classifyDrafts(
       amountCents: Math.abs(draft.signedCents),
       type,
       categoryId: suggestCategoryId(cleanDesc, type, categories),
-      status: 'paid',
+      status: isPendingEntry ? 'pending' : 'paid',
       notes: mode === 'credit_card' ? 'Importado de fatura' : 'Importado de extrato',
       isPossibleDuplicate: false,
       isCreditCardPaymentLine: isCardPaymentLine,

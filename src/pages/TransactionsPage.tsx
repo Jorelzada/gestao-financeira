@@ -1,15 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
   Clock,
+  Info,
   Pencil,
   Plus,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
-import { TransactionModal } from '../components/TransactionModal';
+import { TransactionModal, type SavedTransactionInfo } from '../components/TransactionModal';
 import { ConfirmDialog } from '../components/ui/Modal';
+import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
 import {
@@ -36,16 +39,40 @@ type PeriodFilterMode =
   | 'custom_date'
   | 'custom_range';
 
-export function TransactionsPage() {
+export interface TransactionsFilterPreset {
+  typeFilter?: 'all' | 'income' | 'expense';
+  statusFilter?: 'all' | 'paid' | 'pending';
+  periodMode?: PeriodFilterMode;
+}
+
+interface TransactionsPageProps {
+  initialFilter?: TransactionsFilterPreset | null;
+  onConsumeInitialFilter?: () => void;
+}
+
+interface SavedNotice {
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
+}
+
+export function TransactionsPage({
+  initialFilter,
+  onConsumeInitialFilter,
+}: TransactionsPageProps = {}) {
   const { user } = useAuth();
   const {
     activeMonth,
+    setActiveMonth,
     transactions,
     categories,
-    accounts,
-    cards,
+    allAccounts,
+    allCards,
     profiles,
     activeProfileScope,
+    setActiveProfileScope,
   } = useFinanceData();
 
   const currentMonth = getCurrentMonthKey();
@@ -66,6 +93,17 @@ export function TransactionsPage() {
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<SavedNotice | null>(null);
+
+  useEffect(() => {
+    if (!initialFilter) return;
+    if (initialFilter.typeFilter) setTypeFilter(initialFilter.typeFilter);
+    if (initialFilter.statusFilter) setStatusFilter(initialFilter.statusFilter);
+    if (initialFilter.periodMode) setPeriodMode(initialFilter.periodMode);
+    setCategoryFilter('all');
+    setSearch('');
+    onConsumeInitialFilter?.();
+  }, [initialFilter, onConsumeInitialFilter]);
 
   const profileMap = useMemo(
     () => new Map(profiles.map((p) => [p.id, p])),
@@ -76,12 +114,12 @@ export function TransactionsPage() {
     [categories]
   );
   const accMap = useMemo(
-    () => new Map(accounts.map((a) => [a.id, a])),
-    [accounts]
+    () => new Map(allAccounts.map((a) => [a.id, a])),
+    [allAccounts]
   );
   const cardMap = useMemo(
-    () => new Map(cards.map((c) => [c.id, c])),
-    [cards]
+    () => new Map(allCards.map((c) => [c.id, c])),
+    [allCards]
   );
 
   const periodTransactions = useMemo(() => {
@@ -116,6 +154,31 @@ export function TransactionsPage() {
     rangeStart,
     rangeEnd,
   ]);
+
+  const allPendingIncomes = useMemo(
+    () => transactions.filter((tx) => tx.type === 'income' && tx.status === 'pending'),
+    [transactions]
+  );
+
+  const allPendingIncomeCents = useMemo(
+    () => allPendingIncomes.reduce((sum, tx) => sum + tx.amountCents, 0),
+    [allPendingIncomes]
+  );
+
+  const periodTxIds = useMemo(
+    () => new Set(periodTransactions.map((t) => t.id)),
+    [periodTransactions]
+  );
+
+  const otherPeriodPendingIncomes = useMemo(
+    () => allPendingIncomes.filter((tx) => !periodTxIds.has(tx.id)),
+    [allPendingIncomes, periodTxIds]
+  );
+
+  const otherPeriodPendingIncomeCents = useMemo(
+    () => otherPeriodPendingIncomes.reduce((sum, tx) => sum + tx.amountCents, 0),
+    [otherPeriodPendingIncomes]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -211,6 +274,102 @@ export function TransactionsPage() {
     }
   };
 
+  const handleTransactionSaved = (info: SavedTransactionInfo) => {
+    const targetMonth =
+      info.paymentMethod === 'card' && info.invoiceMonth
+        ? info.invoiceMonth
+        : info.date.slice(0, 7);
+    const verb = info.action === 'update' ? 'Alterações salvas' : 'Lançamento registrado';
+
+    // 1) Saved into another profile while scoped to a specific profile
+    if (activeProfileScope !== 'all' && activeProfileScope !== info.profileId) {
+      const targetProfName = profileMap.get(info.profileId)?.name ?? 'outro perfil';
+      setSavedNotice({
+        message: `${verb} para "${info.description}" no perfil ${targetProfName} (fora do perfil selecionado no menu lateral).`,
+        actionLabel: `Ir para ${targetProfName}`,
+        onAction: () => {
+          setActiveProfileScope(info.profileId);
+          if (periodMode === 'active_month' && targetMonth !== activeMonth) {
+            setActiveMonth(targetMonth);
+          }
+          setSavedNotice(null);
+        },
+        secondaryActionLabel: 'Ver Conjunto (Todos)',
+        onSecondaryAction: () => {
+          setActiveProfileScope('all');
+          setSavedNotice(null);
+        },
+      });
+      return;
+    }
+
+    // 2) Saved into a different month/period than currently displayed (e.g. card expense after closingDay)
+    const hiddenByPeriod =
+      (periodMode === 'active_month' && targetMonth !== activeMonth) ||
+      (periodMode === 'current_month' && targetMonth !== currentMonth) ||
+      (periodMode === 'custom_month' && customMonth && targetMonth !== customMonth) ||
+      (periodMode === 'custom_date' && customDate && info.date !== customDate) ||
+      (periodMode === 'custom_range' &&
+        ((Boolean(rangeStart) && info.date < rangeStart) ||
+          (Boolean(rangeEnd) && info.date > rangeEnd)));
+
+    if (hiddenByPeriod) {
+      const monthLabel = formatMonthLabel(targetMonth);
+      const cardSuffix =
+        info.paymentMethod === 'card' ? ` na fatura de ${monthLabel}` : ` em ${monthLabel}`;
+      setSavedNotice({
+        message: `${verb} para "${info.description}"${cardSuffix}. Ele não aparece neste filtro porque você está visualizando ${periodLabel}.`,
+        actionLabel: `Ir para ${monthLabel}`,
+        onAction: () => {
+          setActiveMonth(targetMonth);
+          setPeriodMode('active_month');
+          setTypeFilter('all');
+          setStatusFilter('all');
+          setCategoryFilter('all');
+          setSearch('');
+          setSavedNotice(null);
+        },
+        secondaryActionLabel: 'Ver todos os meses',
+        onSecondaryAction: () => {
+          setPeriodMode('all');
+          setTypeFilter('all');
+          setStatusFilter('all');
+          setCategoryFilter('all');
+          setSearch('');
+          setSavedNotice(null);
+        },
+      });
+      return;
+    }
+
+    // 3) Hidden by type, status, category, or search filter
+    const hiddenByFilters =
+      (typeFilter !== 'all' && typeFilter !== info.type) ||
+      (statusFilter !== 'all' && statusFilter !== info.status) ||
+      categoryFilter !== 'all' ||
+      (search.trim().length > 0 &&
+        !info.description.toLowerCase().includes(search.trim().toLowerCase()));
+
+    if (hiddenByFilters) {
+      setSavedNotice({
+        message: `${verb} para "${info.description}", mas o item está oculto pelos filtros ativos acima.`,
+        actionLabel: 'Limpar filtros e mostrar',
+        onAction: () => {
+          setTypeFilter('all');
+          setStatusFilter('all');
+          setCategoryFilter('all');
+          setSearch('');
+          setSavedNotice(null);
+        },
+      });
+      return;
+    }
+
+    setSavedNotice({
+      message: `${verb} com sucesso: "${info.description}".`,
+    });
+  };
+
   return (
     <div className="gf-stack-gap gf-page-enter">
       {/* Period KPI Bar */}
@@ -243,6 +402,9 @@ export function TransactionsPage() {
           onClick={() => {
             setTypeFilter('income');
             setStatusFilter('pending');
+            if (periodSummary.pendingIncomeCents === 0 && allPendingIncomeCents > 0) {
+              setPeriodMode('all');
+            }
           }}
           className={`gf-card p-4 text-left transition-colors ${
             typeFilter === 'income' && statusFilter === 'pending'
@@ -257,7 +419,13 @@ export function TransactionsPage() {
             {formatCentsToBRL(periodSummary.pendingIncomeCents)}
           </p>
           <p className="mt-1 text-[11px] gf-text-muted tabular-nums">
-            A receber · Previsto total: {formatCentsToBRL(periodSummary.incomeCents)}
+            {allPendingIncomeCents > periodSummary.pendingIncomeCents ? (
+              <span className="gf-text-warning font-medium">
+                Geral (todos os meses): {formatCentsToBRL(allPendingIncomeCents)} ({allPendingIncomes.length})
+              </span>
+            ) : (
+              <>A receber · Previsto total: {formatCentsToBRL(periodSummary.incomeCents)}</>
+            )}
           </p>
         </button>
 
@@ -377,7 +545,7 @@ export function TransactionsPage() {
                   <option value="active_month">
                     {activeMonth === currentMonth
                       ? `Somente o mês atual (${formatMonthLabel(activeMonth)})`
-                      : `Mês do painel (${formatMonthLabel(activeMonth)})`}
+                      : `Mês selecionado (${formatMonthLabel(activeMonth)})`}
                   </option>
                   {activeMonth !== currentMonth && (
                     <option value="current_month">
@@ -390,6 +558,8 @@ export function TransactionsPage() {
                   <option value="custom_range">Escolher período (De / Até)</option>
                 </select>
               </div>
+
+              {periodMode === 'active_month' && <MonthNavigator />}
 
               {periodMode === 'custom_month' && (
                 <input
@@ -447,6 +617,83 @@ export function TransactionsPage() {
         </div>
       </div>
 
+      {/* Post-save confirmation / quick-jump banner so created/edited entries are never silently hidden */}
+      {savedNotice && (
+        <div
+          role="status"
+          className="p-3.5 rounded-xl gf-bg-primary-soft border gf-border-base flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            <Info className="w-4 h-4 gf-text-primary shrink-0 mt-0.5" />
+            <span className="gf-text leading-relaxed">{savedNotice.message}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {savedNotice.actionLabel && savedNotice.onAction && (
+              <button
+                type="button"
+                onClick={savedNotice.onAction}
+                className="gf-btn-primary px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
+              >
+                {savedNotice.actionLabel}
+              </button>
+            )}
+            {savedNotice.secondaryActionLabel && savedNotice.onSecondaryAction && (
+              <button
+                type="button"
+                onClick={savedNotice.onSecondaryAction}
+                className="gf-btn-secondary px-3 py-1.5 text-xs font-medium whitespace-nowrap"
+              >
+                {savedNotice.secondaryActionLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSavedNotice(null)}
+              aria-label="Fechar aviso"
+              className="p-1 rounded-lg gf-text-muted hover:gf-text"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pending incomes in other months alert strip */}
+      {otherPeriodPendingIncomes.length > 0 && typeFilter !== 'expense' && (
+        <div className="px-4 py-2.5 rounded-xl gf-bg-warning-soft border gf-border-base flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 gf-text">
+            <Clock className="w-4 h-4 gf-text-warning shrink-0" />
+            <span>
+              Você tem{' '}
+              <strong className="gf-text-warning">
+                {otherPeriodPendingIncomes.length}{' '}
+                {otherPeriodPendingIncomes.length === 1
+                  ? 'receita pendente (A receber)'
+                  : 'receitas pendentes (A receber)'}
+              </strong>{' '}
+              em outros meses totalizando{' '}
+              <strong className="font-mono tabular-nums gf-text-warning">
+                {formatCentsToBRL(otherPeriodPendingIncomeCents)}
+              </strong>
+              .
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPeriodMode('all');
+              setTypeFilter('income');
+              setStatusFilter('pending');
+              setCategoryFilter('all');
+              setSearch('');
+            }}
+            className="gf-btn-secondary px-3 py-1.5 text-xs font-semibold gf-text-warning whitespace-nowrap"
+          >
+            Ver todas receitas pendentes
+          </button>
+        </div>
+      )}
+
       {/* Transactions Table */}
       <div className="gf-card overflow-hidden">
         {filtered.length === 0 ? (
@@ -455,19 +702,36 @@ export function TransactionsPage() {
               Nenhum lançamento encontrado para os filtros atuais.
             </p>
             <p className="text-xs gf-text-muted">
-              Registre receitas, despesas à vista ou compras parceladas no cartão.
+              Registre receitas, despesas à vista ou compras parceladas no cartão, ou troque o período acima.
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingTx(null);
-                setModalOpen(true);
-              }}
-              className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Adicionar lançamento
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {periodMode !== 'all' && transactions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPeriodMode('all');
+                    setTypeFilter('all');
+                    setStatusFilter('all');
+                    setCategoryFilter('all');
+                    setSearch('');
+                  }}
+                  className="gf-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold"
+                >
+                  Ver todos os meses ({transactions.length})
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTx(null);
+                  setModalOpen(true);
+                }}
+                className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Adicionar lançamento
+              </button>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -489,7 +753,8 @@ export function TransactionsPage() {
                   const originLabel =
                     tx.paymentMethod === 'account'
                       ? accMap.get(tx.accountId)?.name ?? 'Conta'
-                      : `${cardMap.get(tx.cardId)?.name ?? 'Cartão'} (${tx.invoiceMonth})`;
+                      : `${cardMap.get(tx.cardId)?.name ?? 'Cartão'} · Fatura ${tx.invoiceMonth}`;
+                  const isPendingIncome = tx.type === 'income' && tx.status === 'pending';
 
                   return (
                     <tr key={tx.id}>
@@ -523,9 +788,17 @@ export function TransactionsPage() {
                           type="button"
                           onClick={() => void handleToggleStatus(tx)}
                           className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                            tx.status === 'paid' ? 'gf-text-success' : 'gf-text-warning'
+                            tx.status === 'paid'
+                              ? 'gf-text-success'
+                              : isPendingIncome
+                                ? 'px-2 py-0.5 rounded-md gf-bg-warning-soft gf-text-warning'
+                                : 'gf-text-warning'
                           }`}
-                          title="Alternar status"
+                          title={
+                            isPendingIncome
+                              ? 'Clique para confirmar o recebimento desta receita'
+                              : 'Alternar status'
+                          }
                         >
                           {tx.status === 'paid' ? (
                             <>
@@ -535,18 +808,29 @@ export function TransactionsPage() {
                           ) : (
                             <>
                               <Clock className="w-3.5 h-3.5" />
-                              {tx.type === 'income' ? 'A receber' : 'A pagar'}
+                              {tx.type === 'income' ? 'A receber (Pendente)' : 'A pagar'}
                             </>
                           )}
                         </button>
                       </td>
                       <td
                         className={`px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
-                          tx.type === 'income' ? 'gf-text-success' : 'gf-text-danger'
+                          isPendingIncome
+                            ? 'gf-text-warning'
+                            : tx.type === 'income'
+                              ? 'gf-text-success'
+                              : 'gf-text-danger'
                         }`}
                       >
-                        {tx.type === 'income' ? '+' : '-'}
-                        {formatCentsToBRL(tx.amountCents)}
+                        <div>
+                          {tx.type === 'income' ? '+' : '-'}
+                          {formatCentsToBRL(tx.amountCents)}
+                        </div>
+                        {isPendingIncome && (
+                          <span className="block text-[10px] font-sans font-medium gf-text-warning opacity-90">
+                            a receber
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
@@ -583,6 +867,7 @@ export function TransactionsPage() {
       <TransactionModal
         open={modalOpen}
         editingTransaction={editingTx}
+        onSaved={handleTransactionSaved}
         onClose={() => {
           setModalOpen(false);
           setEditingTx(null);

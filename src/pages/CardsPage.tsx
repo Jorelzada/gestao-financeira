@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CreditCard as CardIcon, Layers, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
+import { ColorPickerField } from '../components/ui/ColorPickerField';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useAuth } from '../contexts/AuthContext';
@@ -21,8 +22,6 @@ import {
   updateCard,
 } from '../services/firestoreService';
 import type { CreditCard } from '../types/finance';
-
-const CARD_COLORS = ['#0F172A', '#2563EB', '#7C3AED', '#047857', '#B91C1C', '#334155'];
 
 export function CardsPage() {
   const { user } = useAuth();
@@ -795,25 +794,11 @@ export function CardsPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium gf-text-muted mb-2">
-              Cor
-            </label>
-            <div className="flex gap-2">
-              {CARD_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-lg transition-transform ${
-                    color === c ? 'ring-2 ring-offset-2 ring-[var(--gf-focus)] scale-105' : ''
-                  }`}
-                  style={{ backgroundColor: c }}
-                  aria-label={`Cor ${c}`}
-                />
-              ))}
-            </div>
-          </div>
+          <ColorPickerField
+            label="Cor de identificação"
+            value={color}
+            onChange={setColor}
+          />
 
           <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button

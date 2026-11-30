@@ -321,12 +321,23 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
   const selectedTotals = useMemo(() => {
     let incomeCount = 0;
     let incomeCents = 0;
+    let paidIncomeCount = 0;
+    let paidIncomeCents = 0;
+    let pendingIncomeCount = 0;
+    let pendingIncomeCents = 0;
     let expenseCount = 0;
     let expenseCents = 0;
     for (const item of selectedItems) {
       if (item.type === 'income') {
         incomeCount += 1;
         incomeCents += item.amountCents;
+        if (item.status === 'pending') {
+          pendingIncomeCount += 1;
+          pendingIncomeCents += item.amountCents;
+        } else {
+          paidIncomeCount += 1;
+          paidIncomeCents += item.amountCents;
+        }
       } else {
         expenseCount += 1;
         expenseCents += item.amountCents;
@@ -335,6 +346,10 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     return {
       incomeCount,
       incomeCents,
+      paidIncomeCount,
+      paidIncomeCents,
+      pendingIncomeCount,
+      pendingIncomeCents,
       expenseCount,
       expenseCents,
       netCents: incomeCents - expenseCents,
@@ -801,6 +816,14 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                     {formatCentsToBRL(selectedTotals.incomeCents)}
                   </strong>
                 </span>
+                {selectedTotals.pendingIncomeCount > 0 && (
+                  <span>
+                    Receitas pendentes ({selectedTotals.pendingIncomeCount}):{' '}
+                    <strong className="gf-text-warning">
+                      {formatCentsToBRL(selectedTotals.pendingIncomeCents)}
+                    </strong>
+                  </span>
+                )}
                 <span>
                   Despesas marcadas ({selectedTotals.expenseCount}):{' '}
                   <strong className="gf-text-danger">
@@ -1147,12 +1170,18 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                                 status: e.target.value as TransactionStatus,
                               })
                             }
-                            className="gf-input px-2 py-1 text-xs"
+                            className={`gf-input px-2 py-1 text-xs ${
+                              row.status === 'pending' ? 'gf-text-warning font-semibold' : ''
+                            }`}
                           >
                             <option value="paid">
                               {row.type === 'income' ? 'Recebida' : 'Paga'}
                             </option>
-                            <option value="pending">Pendente</option>
+                            <option value="pending">
+                              {row.type === 'income'
+                                ? 'Pendente (A receber)'
+                                : 'Pendente (A pagar)'}
+                            </option>
                           </select>
                         )}
                       </td>
