@@ -114,6 +114,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
+    e.target.value = '';
     setSelectedFile(file);
     setError(null);
     setImportedResultCount(null);

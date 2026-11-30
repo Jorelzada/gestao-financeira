@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   markDuplicateCandidates,
+  parseStatementFile,
   parseStatementText,
   redactInlinePII,
 } from '../statementImporter';
@@ -374,5 +375,316 @@ describe('statementImporter — PII Sanitization & Parsing', () => {
       { desc: 'PAGAMENTO FATURA', type: 'expense', cents: 60000 },
     ]);
   });
+
+  it('parses Nubank-style multi-line PDF statements with grouped daily dates, wrapped rows, and strict counterparty PII stripping', () => {
+    const nubankPdfText = [
+      'Nome completo: Mariana Costa Ribeiro',
+      `CPF: ${VALID_CPF_FORMATTED}`,
+      'Agencia: 0001 Conta: 1234567-8',
+      '01 NOV 2026 a 30 NOV 2026 VALORES EM R$',
+      'Saldo inicial 1.000,00',
+      'Total de entradas + 2.500,00',
+      'Total de saídas - 1.255,50',
+      'Rendimento líquido + 14,20',
+      'Saldo final do período 2.258,70',
+      'Movimentações',
+      '10 NOV 2026 Total de entradas + 2.500,00',
+      'Transferência recebida pelo Pix 2.500,00',
+      `EMPRESA CLIENTE TECH LTDA - ${VALID_CNPJ_FORMATTED} - BANCO ITAU (0341)`,
+      'Agência: 1 Conta: 998877-6',
+      'Total de saídas - 220,50',
+      'Transferência enviada pelo Pix 220,50',
+      'JOAO PEDRO ALMEIDA - •••.123.456-•• - NU PAGAMENTOS - IP (0260)',
+      'Agência: 1 Conta: 554433-2',
+      'Saldo do dia 3.279,50',
+      '12 NOV 2026',
+      'Compra no débito',
+      '35,00',
+      'Padaria Pão Quente',
+      'Pagamento da fatura 1.000,00',
+      '15 NOV 2026',
+      'Estorno de compra Supermercado 45,00',
+      'Saldo final do período 2.289,50',
+      'Ouvidoria 0800 887 0463 - Nu Pagamentos S.A.',
+    ].join('\n');
+
+    const result = parseStatementText(nubankPdfText, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: '68fc1666-2901-4144-8506-356ac454e839-2026-11-01-2026-11-30.pdf',
+      holderNameToStrip: 'Mariana Costa Ribeiro',
+    });
+
+    expect(result.detectedFormat).toBe('pdf');
+    expect(result.warnings).toHaveLength(0);
+    expect(result.ignoredBalanceLineCount).toBeGreaterThanOrEqual(8);
+    expect(result.items).toHaveLength(5);
+
+    const serialized = JSON.stringify(result.items);
+    expect(serialized).not.toContain('Mariana Costa Ribeiro');
+    expect(serialized).not.toContain('JOAO PEDRO ALMEIDA');
+    expect(serialized).not.toContain(VALID_CPF_FORMATTED);
+    expect(serialized).not.toContain(VALID_CNPJ_FORMATTED);
+    expect(serialized).not.toContain('1234567-8');
+    expect(serialized).not.toContain('998877-6');
+    expect(serialized).not.toContain('554433-2');
+    expect(serialized).not.toContain('•••.123.456-••');
+
+    expect(result.items[0]).toMatchObject({
+      date: '2026-11-10',
+      type: 'income',
+      amountCents: 250000,
+    });
+    expect(result.items[0].description).toContain('Transferência recebida pelo Pix');
+
+    expect(result.items[1]).toMatchObject({
+      date: '2026-11-10',
+      type: 'expense',
+      amountCents: 22050,
+      description: 'Transferência enviada pelo Pix',
+    });
+
+    expect(result.items[2]).toMatchObject({
+      date: '2026-11-12',
+      type: 'expense',
+      amountCents: 3500,
+      description: 'Compra no débito - Padaria Pão Quente',
+      categoryId: 'cat_food',
+    });
+
+    expect(result.items[3]).toMatchObject({
+      date: '2026-11-12',
+      type: 'expense',
+      amountCents: 100000,
+      description: 'Pagamento da fatura',
+    });
+
+    expect(result.items[4]).toMatchObject({
+      date: '2026-11-15',
+      type: 'income',
+      amountCents: 4500,
+    });
+  });
+
+  it('preserves trailing minus signs through PII redaction and parses timestamps and full Portuguese month names', () => {
+    const redaction = {
+      cpfCnpjCount: 0,
+      bankDataCount: 0,
+      cardDataCount: 0,
+      personalIdentityCount: 0,
+      totalRemoved: 0,
+      removedLineCount: 0,
+    };
+
+    const cleaned = redactInlinePII(
+      `10/11/2026 PIX SUPERMERCADO Beneficiário: Fulano de Tal 150,00-`,
+      redaction
+    );
+    expect(cleaned).toBe('10/11/2026 PIX SUPERMERCADO 150,00-');
+
+    const text = [
+      '10 de novembro de 2026',
+      '14:32 | Uber Viagem | 28,90-',
+      '11/11/2026 - Salário Mensal +4.200,00',
+      'Taxa de juros 1,99% a.m.',
+    ].join('\n');
+
+    const res = parseStatementText(text, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'extrato.pdf',
+    });
+
+    expect(res.items).toHaveLength(2);
+    expect(res.items[0]).toMatchObject({
+      date: '2026-11-10',
+      description: 'Uber Viagem',
+      type: 'expense',
+      amountCents: 2890,
+      categoryId: 'cat_transport',
+    });
+    expect(res.items[1]).toMatchObject({
+      date: '2026-11-11',
+      description: 'Salário Mensal',
+      type: 'income',
+      amountCents: 420000,
+      categoryId: 'cat_salary',
+    });
+  });
+
+  it('handles Inter/BB/C6 CSVs with pre-table headers, timestamps, multiple description columns, and automatic sensitive column exclusion', () => {
+    const interCsv = [
+      'Extrato Conta Corrente',
+      'Titular: Roberto Lima',
+      'Conta: 987654-3',
+      'Periodo ; 01/11/2026 a 30/11/2026',
+      'Linha info 1',
+      'Linha info 2',
+      'Linha info 3',
+      'Linha info 4',
+      'Linha info 5',
+      'Linha info 6',
+      'Linha info 7',
+      'Saldo Disponivel ; 1.500,00',
+      'Data Lançamento;Histórico;Descrição;Valor;Saldo',
+      '10/11/2026 09:15:22;Pix recebido;Cliente Consultoria;3.200,00;4.700,00',
+      '11/11/2026 18:40:00;Pix enviado;Supermercado Central;-215,40;4.484,60',
+      '12/11/2026;Saldo do dia;;4.484,60;4.484,60',
+    ].join('\n');
+
+    const interRes = parseStatementText(interCsv, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'extrato-inter.csv',
+    });
+
+    expect(interRes.detectedFormat).toBe('csv');
+    expect(interRes.items).toHaveLength(2);
+    expect(interRes.items[0]).toMatchObject({
+      date: '2026-11-10',
+      type: 'income',
+      amountCents: 320000,
+      description: 'Pix recebido - Cliente Consultoria',
+    });
+    expect(interRes.items[1]).toMatchObject({
+      date: '2026-11-11',
+      type: 'expense',
+      amountCents: 21540,
+      description: 'Pix enviado - Supermercado Central',
+      categoryId: 'cat_food',
+    });
+
+    const c6CardCsv = [
+      'Data de Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Valor (em R$)',
+      '2026-11-05T14:20:00;ANA PAULA SOUZA;8899;Alimentação;Restaurante Sabor;Única;120,50',
+      '2026-11-06 10:00:00;ANA PAULA SOUZA;8899;Pagamentos;Pagamento de fatura;Única;-1500,00',
+    ].join('\n');
+
+    const c6Res = parseStatementText(c6CardCsv, {
+      mode: 'credit_card',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'fatura-c6.csv',
+    });
+
+    expect(c6Res.items).toHaveLength(2);
+    const c6Serialized = JSON.stringify(c6Res.items);
+    expect(c6Serialized).not.toContain('ANA PAULA SOUZA');
+    expect(c6Serialized).not.toContain('8899');
+    expect(c6Res.items[0]).toMatchObject({
+      date: '2026-11-05',
+      type: 'expense',
+      amountCents: 12050,
+      description: 'Restaurante Sabor',
+      selected: true,
+    });
+    expect(c6Res.items[1]).toMatchObject({
+      date: '2026-11-06',
+      type: 'income',
+      amountCents: 150000,
+      isCreditCardPaymentLine: true,
+      selected: false,
+    });
+  });
+
+  it('handles international USD card lines, installment wraps, dotted dates, date+negative amounts, and Windows-1252 CSV encoding', async () => {
+    const cardText = [
+      'Fatura Cartão 453212******9012',
+      '10.11.2026',
+      'Spotify USD 9.99 R$ 58,40',
+      'USD 9,99 · Cotação R$ 5,85',
+      '12/11/2026 Loja Renner',
+      '02/06',
+      '89,90',
+      '13/11/2026 -245,90',
+      'Total da fatura R$ 394,20',
+    ].join('\n');
+
+    // Separate test for date+negative without desc on bank statement & international card lines
+    const cardRes = parseStatementText(cardText, {
+      mode: 'credit_card',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'fatura-banco.pdf',
+    });
+
+    expect(cardRes.items.map((i) => ({ date: i.date, desc: i.description, cents: i.amountCents }))).toEqual([
+      { date: '2026-11-10', desc: 'Spotify', cents: 5840 },
+      { date: '2026-11-12', desc: 'Loja Renner - 02/06', cents: 8990 },
+    ]);
+    expect(JSON.stringify(cardRes.items)).not.toContain('453212');
+
+    // Verify date immediately followed by negative amount keeps minus sign
+    const bankShort = parseStatementText('13/11/2026 -245,90\n13/11/2026 Supermercado - 120,00', {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+    });
+    expect(bankShort.items).toHaveLength(1);
+    expect(bankShort.items[0]).toMatchObject({
+      date: '2026-11-13',
+      type: 'expense',
+      amountCents: 12000,
+    });
+    // Also verify date-then-negative via free text helper when description precedes amount
+    const dateMinusRes = parseStatementText('13/11/2026 Compra -245,90', {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+    });
+    expect(dateMinusRes.items[0]).toMatchObject({
+      date: '2026-11-13',
+      type: 'expense',
+      amountCents: 24590,
+    });
+
+    // OFX entity decoding & duplicate NAME/MEMO cleanup
+    const ofxXml = `
+      <OFX>
+        <STMTTRN>
+          <TRNTYPE>DEBIT
+          <DTPOSTED>20261114
+          <TRNAMT>-75.50
+          <NAME>Padaria &amp; Cafe
+          <MEMO>Padaria &amp; Cafe
+        </STMTTR>
+      </OFX>
+    `;
+    const ofxRes = parseStatementText(ofxXml, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'itau.ofx',
+    });
+    expect(ofxRes.items[0]).toMatchObject({
+      description: 'Padaria & Cafe',
+      amountCents: 7550,
+      type: 'expense',
+    });
+
+    // Windows-1252 (ISO-8859-1) encoded CSV buffer test via parseStatementFile
+    const latin1Line = 'Data;Descrição;Valor\n15/11/2026;Salário Transferência;3500,00\n16/11/2026;Débito Farmácia;-95,00\n';
+    const bytes = new Uint8Array(latin1Line.length);
+    for (let i = 0; i < latin1Line.length; i++) {
+      bytes[i] = latin1Line.charCodeAt(i) & 0xff;
+    }
+    const mockFile = {
+      name: 'extrato-bb.csv',
+      arrayBuffer: async () => bytes.buffer,
+    } as unknown as File;
+
+    const fileRes = await parseStatementFile(mockFile, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+    });
+    expect(fileRes.items).toHaveLength(2);
+    expect(fileRes.items[0]).toMatchObject({
+      description: 'Salário Transferência',
+      type: 'income',
+      amountCents: 350000,
+    });
+    expect(fileRes.items[1]).toMatchObject({
+      description: 'Débito Farmácia',
+      type: 'expense',
+      amountCents: 9500,
+    });
+  });
 });
+
+
 
