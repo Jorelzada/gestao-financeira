@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CreditCard as CardIcon, Layers, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
+import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
 import {
@@ -408,14 +409,17 @@ export function CardsPage() {
             Preencha limite total, gasto mensal ou limite disponível e acompanhe automaticamente o impacto de cada parcelamento ativo.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Novo Cartão
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <MonthNavigator />
+          <button
+            type="button"
+            onClick={openCreate}
+            className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Novo Cartão
+          </button>
+        </div>
       </div>
 
       {cards.length > 0 && (

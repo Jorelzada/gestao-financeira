@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Calendar,
   CreditCard as CardIcon,
   Landmark,
+  Moon,
   Plus,
+  Sun,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
@@ -34,6 +37,8 @@ import {
   formatDateBR,
   formatMonthLabel,
   formatShortMonth,
+  getCurrentMonthKey,
+  getTodayDateStr,
   getTransactionMonthKey,
 } from '../lib/financeMath';
 import type { DashboardWidgetId } from '../types/finance';
@@ -50,6 +55,7 @@ export function DashboardPage({
   const {
     loading,
     activeMonth,
+    setActiveMonth,
     accounts,
     categories,
     cards,
@@ -61,7 +67,15 @@ export function DashboardPage({
     assets,
     studioPrefs,
     designTokens,
+    theme,
+    setThemeMode,
   } = useFinanceData();
+
+  const [viewMode, setViewMode] = useState<'month' | 'day'>('month');
+  const [selectedDate, setSelectedDate] = useState<string>(() => getTodayDateStr());
+
+  const currentRealMonth = getCurrentMonthKey();
+  const todayStr = getTodayDateStr();
 
   if (loading) {
     return (
@@ -79,7 +93,48 @@ export function DashboardPage({
     );
   }
 
-  const summary = computeMonthlySummary(activeMonth, transactions);
+  const targetMonth = viewMode === 'day' && selectedDate ? selectedDate.slice(0, 7) : activeMonth;
+  const isDayMode = viewMode === 'day' && Boolean(selectedDate);
+  const periodShortLabel = isDayMode ? formatDateBR(selectedDate) : formatShortMonth(activeMonth);
+  const periodFullLabel = isDayMode ? formatDateBR(selectedDate) : formatMonthLabel(activeMonth);
+
+  const catMap = new Map(categories.map((c) => [c.id, c]));
+
+  const summary = (() => {
+    if (!isDayMode) {
+      return computeMonthlySummary(activeMonth, transactions);
+    }
+    let incomeCents = 0;
+    let paidIncomeCents = 0;
+    let pendingIncomeCents = 0;
+    let expenseCents = 0;
+    let paidExpenseCents = 0;
+    let pendingExpenseCents = 0;
+    for (const tx of transactions) {
+      if (tx.date !== selectedDate) continue;
+      if (tx.type === 'income') {
+        incomeCents += tx.amountCents;
+        if (tx.status === 'paid') paidIncomeCents += tx.amountCents;
+        else pendingIncomeCents += tx.amountCents;
+      } else {
+        expenseCents += tx.amountCents;
+        if (tx.status === 'paid') paidExpenseCents += tx.amountCents;
+        else pendingExpenseCents += tx.amountCents;
+      }
+    }
+    return {
+      incomeCents,
+      paidIncomeCents,
+      pendingIncomeCents,
+      expenseCents,
+      paidExpenseCents,
+      pendingExpenseCents,
+      netCents: incomeCents - expenseCents,
+      savingsRatePercent:
+        incomeCents > 0 ? Math.round(((incomeCents - expenseCents) / incomeCents) * 100) : 0,
+    };
+  })();
+
   const netWorth = computeNetWorth(
     accounts,
     assets,
@@ -89,27 +144,51 @@ export function DashboardPage({
     invoicePayments,
     cards
   );
-  const cashflowSeries = buildCashflowSeries(6, activeMonth, transactions);
-  const expenseBreakdown = buildCategoryBreakdown(
-    activeMonth,
-    'expense',
-    transactions,
-    categories
-  );
+  const cashflowSeries = buildCashflowSeries(6, targetMonth, transactions);
+
+  const expenseBreakdown = (() => {
+    if (!isDayMode) {
+      return buildCategoryBreakdown(activeMonth, 'expense', transactions, categories);
+    }
+    const dayExpenses = transactions.filter(
+      (tx) => tx.date === selectedDate && tx.type === 'expense'
+    );
+    const total = dayExpenses.reduce((acc, tx) => acc + tx.amountCents, 0);
+    const byCat = new Map<string, number>();
+    for (const tx of dayExpenses) {
+      byCat.set(tx.categoryId, (byCat.get(tx.categoryId) ?? 0) + tx.amountCents);
+    }
+    return Array.from(byCat.entries())
+      .map(([categoryId, amountCents]) => {
+        const cat = catMap.get(categoryId);
+        return {
+          categoryId,
+          name: cat?.name ?? 'Outros',
+          color: cat?.color ?? '#64748b',
+          amountCents,
+          paidAmountCents: 0,
+          pendingAmountCents: 0,
+          amountBRL: amountCents / 100,
+          percentage: total > 0 ? Math.round((amountCents / total) * 100) : 0,
+        };
+      })
+      .sort((a, b) => b.amountCents - a.amountCents);
+  })();
 
   const invoices = computeCardInvoices(cards, transactions, invoicePayments);
   const openInvoices = invoices.filter((inv) => inv.status !== 'paid');
-  const monthTransactions = transactions
-    .filter((tx) => getTransactionMonthKey(tx) === activeMonth)
+  const periodTransactions = transactions
+    .filter((tx) =>
+      isDayMode ? tx.date === selectedDate : getTransactionMonthKey(tx) === activeMonth
+    )
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 6);
 
-  const monthBudgets = budgets.filter((b) => b.month === activeMonth);
-  const catMap = new Map(categories.map((c) => [c.id, c]));
+  const monthBudgets = budgets.filter((b) => b.month === targetMonth);
 
   const spentByCategory = new Map<string, number>();
   for (const tx of transactions) {
-    if (getTransactionMonthKey(tx) === activeMonth && tx.type === 'expense') {
+    if (getTransactionMonthKey(tx) === targetMonth && tx.type === 'expense') {
       spentByCategory.set(
         tx.categoryId,
         (spentByCategory.get(tx.categoryId) ?? 0) + tx.amountCents
@@ -164,7 +243,9 @@ export function DashboardPage({
 
             <div className="gf-card gf-card-pad">
               <div className="flex items-center justify-between text-xs gf-text-muted">
-                <span>Receitas do Mês ({formatShortMonth(activeMonth)})</span>
+                <span>
+                  {isDayMode ? 'Receitas do Dia' : 'Receitas do Mês'} ({periodShortLabel})
+                </span>
                 <ArrowUpRight className="w-4 h-4 gf-text-success" />
               </div>
               <p className="mt-2 text-2xl font-bold font-mono tabular-nums gf-text-success">
@@ -184,7 +265,9 @@ export function DashboardPage({
 
             <div className="gf-card gf-card-pad">
               <div className="flex items-center justify-between text-xs gf-text-muted">
-                <span>Despesas do Mês ({formatShortMonth(activeMonth)})</span>
+                <span>
+                  {isDayMode ? 'Despesas do Dia' : 'Despesas do Mês'} ({periodShortLabel})
+                </span>
                 <ArrowDownRight className="w-4 h-4 gf-text-danger" />
               </div>
               <p className="mt-2 text-2xl font-bold font-mono tabular-nums gf-text-danger">
@@ -305,7 +388,7 @@ export function DashboardPage({
                 </h2>
                 {!isMinimal && (
                   <p className="text-xs gf-text-muted">
-                    {formatMonthLabel(activeMonth)}
+                    {periodFullLabel}
                   </p>
                 )}
               </div>
@@ -314,7 +397,9 @@ export function DashboardPage({
             {expenseBreakdown.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-8 space-y-3">
                 <p className="text-sm gf-text-muted">
-                  Nenhuma despesa registrada neste mês.
+                  {isDayMode
+                    ? 'Nenhuma despesa registrada neste dia.'
+                    : 'Nenhuma despesa registrada neste mês.'}
                 </p>
                 <button
                   type="button"
@@ -401,7 +486,9 @@ export function DashboardPage({
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold gf-text">
-                Últimos Lançamentos do Mês
+                {isDayMode
+                  ? `Lançamentos de ${formatDateBR(selectedDate)}`
+                  : 'Últimos Lançamentos do Mês'}
               </h2>
               <button
                 type="button"
@@ -412,10 +499,10 @@ export function DashboardPage({
               </button>
             </div>
 
-            {monthTransactions.length === 0 ? (
+            {periodTransactions.length === 0 ? (
               <div className="py-10 text-center space-y-3">
                 <p className="text-sm gf-text-muted">
-                  Nenhum lançamento encontrado em {formatMonthLabel(activeMonth)}.
+                  Nenhum lançamento encontrado em {periodFullLabel}.
                 </p>
                 <button
                   type="button"
@@ -439,7 +526,7 @@ export function DashboardPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {monthTransactions.map((tx) => {
+                    {periodTransactions.map((tx) => {
                       const cat = catMap.get(tx.categoryId);
                       const statusLabel =
                         tx.status === 'paid'
@@ -602,7 +689,7 @@ export function DashboardPage({
                 <div className="space-y-3">
                   {monthBudgets.length === 0 ? (
                     <p className="text-xs gf-text-muted">
-                      Nenhum orçamento definido para {formatMonthLabel(activeMonth)}.
+                      Nenhum orçamento definido para {formatMonthLabel(targetMonth)}.
                     </p>
                   ) : (
                     monthBudgets.slice(0, 4).map((b) => {
@@ -650,7 +737,119 @@ export function DashboardPage({
   };
 
   return (
-    <div className="gf-page-enter">
+    <div className="gf-stack-gap gf-page-enter">
+      {/* Period Selector Bar (Month or Specific Day) */}
+      <div className="gf-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs gf-text-muted">
+          <Calendar className="w-4 h-4 gf-text-primary shrink-0" />
+          <span>
+            Visualizando:{' '}
+            <strong className="gf-text font-semibold">{periodFullLabel}</strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center p-1 gf-segmented">
+            <button
+              type="button"
+              onClick={() => setViewMode('month')}
+              className={`px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                viewMode === 'month' ? 'gf-segmented-active' : 'gf-text-muted'
+              }`}
+            >
+              Por mês
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('day');
+                if (!selectedDate) setSelectedDate(todayStr);
+              }}
+              className={`px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                viewMode === 'day' ? 'gf-segmented-active' : 'gf-text-muted'
+              }`}
+            >
+              Dia específico
+            </button>
+          </div>
+
+          {viewMode === 'month' ? (
+            <div className="flex items-center gap-2">
+              <input
+                type="month"
+                value={activeMonth}
+                onChange={(e) => {
+                  if (e.target.value) setActiveMonth(e.target.value);
+                }}
+                aria-label="Selecionar mês no dashboard"
+                className="gf-input px-3 py-1.5 text-xs font-medium tabular-nums"
+              />
+              {activeMonth !== currentRealMonth && (
+                <button
+                  type="button"
+                  onClick={() => setActiveMonth(currentRealMonth)}
+                  className="gf-btn-secondary px-2.5 py-1.5 text-xs font-medium whitespace-nowrap"
+                >
+                  Mês atual
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setSelectedDate(e.target.value);
+                    setActiveMonth(e.target.value.slice(0, 7));
+                  }
+                }}
+                aria-label="Selecionar dia específico no dashboard"
+                className="gf-input px-3 py-1.5 text-xs font-medium tabular-nums"
+              />
+              {selectedDate !== todayStr && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDate(todayStr);
+                    setActiveMonth(todayStr.slice(0, 7));
+                  }}
+                  className="gf-btn-secondary px-2.5 py-1.5 text-xs font-medium whitespace-nowrap"
+                >
+                  Hoje
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center p-1 gf-segmented" role="group" aria-label="Tema claro ou escuro">
+            <button
+              type="button"
+              onClick={() => setThemeMode('light')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                theme === 'light' ? 'gf-segmented-active' : 'gf-text-muted hover:gf-text'
+              }`}
+              aria-pressed={theme === 'light'}
+            >
+              <Sun className="w-3.5 h-3.5" />
+              Claro
+            </button>
+            <button
+              type="button"
+              onClick={() => setThemeMode('dark')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                theme === 'dark' ? 'gf-segmented-active' : 'gf-text-muted hover:gf-text'
+              }`}
+              aria-pressed={theme === 'dark'}
+            >
+              <Moon className="w-3.5 h-3.5" />
+              Escuro
+            </button>
+          </div>
+        </div>
+      </div>
+
       {visibleWidgets.length === 0 ? (
         <div className="gf-card gf-card-pad text-center py-12 space-y-3">
           <p className="text-sm gf-text-muted">

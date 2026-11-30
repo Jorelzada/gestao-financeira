@@ -375,7 +375,6 @@ function AuthenticatedWorkspace() {
     <AppShell
       activeSection={activeSection}
       onSelectSection={setActiveSection}
-      onQuickNewTransaction={() => setQuickModalOpen(true)}
     >
       {dataError && (
         <NotificationAlert rawError={dataError} onDismiss={clearDataError} />

@@ -3,8 +3,6 @@ import {
   ArrowLeftRight,
   BarChart3,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   CreditCard,
   FileText,
   Landmark,
@@ -12,16 +10,13 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   Palette,
   PiggyBank,
-  Plus,
   Receipt,
   Repeat,
   Scale,
   Settings,
   SlidersHorizontal,
-  Sun,
   Tag,
   Target,
   TrendingUp,
@@ -31,7 +26,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
-import { formatMonthLabel, shiftMonth } from '../lib/financeMath';
 import { ProfileManagerModal } from './ProfileManagerModal';
 
 export type NavSection =
@@ -124,22 +118,16 @@ const SECTION_TITLES: Record<NavSection, string> = {
 interface AppShellProps {
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
-  onQuickNewTransaction: () => void;
   children: React.ReactNode;
 }
 
 export function AppShell({
   activeSection,
   onSelectSection,
-  onQuickNewTransaction,
   children,
 }: AppShellProps) {
   const { user, logout } = useAuth();
   const {
-    activeMonth,
-    setActiveMonth,
-    theme,
-    toggleTheme,
     settings,
     profiles,
     activeProfileScope,
@@ -398,118 +386,46 @@ export function AppShell({
 
       {/* Main Content Viewport */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 gf-header-bar backdrop-blur-md">
-          <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+        {/* Mobile-only navigation trigger bar */}
+        <header className="lg:hidden sticky top-0 z-30 gf-header-bar backdrop-blur-md">
+          <div className="h-14 px-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-lg gf-text-muted hover:gf-surface-secondary"
+                className="p-2 rounded-lg gf-text-muted hover:gf-surface-secondary"
                 aria-label="Abrir navegação"
               >
                 <Menu className="w-5 h-5" />
               </button>
-
-              {isTopbarLayout && (
-                <div className="hidden lg:flex items-center gap-2.5 pr-3 mr-1 border-r gf-border-base shrink-0">
-                  <div className="w-8 h-8 rounded-lg gf-btn-primary flex items-center justify-center shrink-0">
-                    <Wallet className="w-4 h-4" />
-                  </div>
-                  <span className="text-sm font-bold tracking-tight gf-text whitespace-nowrap">
-                    Gestão Financeira
-                  </span>
-                </div>
-              )}
-
               <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-semibold gf-text truncate leading-tight">
+                <p className="text-sm font-semibold gf-text truncate leading-tight">
                   {SECTION_TITLES[activeSection]}
-                </h1>
+                </p>
                 <p className="text-[11px] gf-text-muted truncate">
-                  {activeProfile
-                    ? `Perfil: ${activeProfile.name}`
-                    : 'Controle conjunto (todos os perfis)'}
+                  {activeProfile ? activeProfile.name : 'Conjunto (Todos)'}
                 </p>
               </div>
             </div>
-
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              {isTopbarLayout && (
-                <div className="hidden lg:flex items-center gap-1.5">
-                  <select
-                    value={activeProfileScope}
-                    onChange={(e) => setActiveProfileScope(e.target.value)}
-                    aria-label="Selecionar perfil financeiro"
-                    className="gf-input px-2.5 py-1.5 text-xs font-medium"
-                  >
-                    <option value="all">Conjunto (Todos)</option>
-                    {profiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => setProfileModalOpen(true)}
-                    title="Gerenciar perfis"
-                    className="gf-btn-secondary p-2"
-                  >
-                    <SlidersHorizontal className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              {/* Month Navigator */}
-              <div className="flex items-center rounded-lg border gf-border-base gf-surface-secondary">
-                <button
-                  type="button"
-                  onClick={() => setActiveMonth(shiftMonth(activeMonth, -1))}
-                  aria-label="Mês anterior"
-                  className="p-2 gf-text-muted hover:gf-text transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-2 sm:px-3 text-xs sm:text-sm font-medium gf-text whitespace-nowrap tabular-nums">
-                  {formatMonthLabel(activeMonth)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveMonth(shiftMonth(activeMonth, 1))}
-                  aria-label="Próximo mês"
-                  className="p-2 gf-text-muted hover:gf-text transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}
-                className="gf-btn-secondary p-2"
-              >
-                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={onQuickNewTransaction}
-                className="gf-btn-primary inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Novo Lançamento</span>
-                <span className="sm:hidden">Novo</span>
-              </button>
-            </div>
           </div>
+        </header>
 
-          {/* Compact Desktop Topbar Navigation Strip */}
-          {isTopbarLayout && (
+        {/* Desktop Topbar Navigation Strip (only when layoutMode === 'topbar') */}
+        {isTopbarLayout && (
+          <header className="hidden lg:block sticky top-0 z-30 gf-header-bar backdrop-blur-md">
             <nav
               aria-label="Navegação superior"
-              className="hidden lg:flex items-center gap-1 px-6 py-2 border-t gf-border-base overflow-x-auto"
+              className="flex items-center gap-1.5 px-6 py-2.5 overflow-x-auto"
             >
+              <div className="flex items-center gap-2 pr-3 mr-1 border-r gf-border-base shrink-0">
+                <div className="w-7 h-7 rounded-lg gf-btn-primary flex items-center justify-center shrink-0">
+                  <Wallet className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-sm font-bold tracking-tight gf-text whitespace-nowrap">
+                  Gestão Financeira
+                </span>
+              </div>
+
               {NAV_GROUPS.flatMap((g) => g.items).map((item) => {
                 const Icon = item.icon;
                 const isActive = activeSection === item.id;
@@ -529,17 +445,41 @@ export function AppShell({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs gf-text-muted hover:gf-text-danger whitespace-nowrap shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Sair
-              </button>
+
+              <div className="ml-auto flex items-center gap-1.5 pl-3 border-l gf-border-base shrink-0">
+                <select
+                  value={activeProfileScope}
+                  onChange={(e) => setActiveProfileScope(e.target.value)}
+                  aria-label="Selecionar perfil financeiro"
+                  className="gf-input px-2 py-1 text-xs font-medium"
+                >
+                  <option value="all">Todos perfis</option>
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(true)}
+                  title="Gerenciar perfis"
+                  className="gf-btn-secondary p-1.5"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs gf-text-muted hover:gf-text-danger whitespace-nowrap shrink-0"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sair
+                </button>
+              </div>
             </nav>
-          )}
-        </header>
+          </header>
+        )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {hasUnsavedStudioChanges && activeSection !== 'personalization' && (

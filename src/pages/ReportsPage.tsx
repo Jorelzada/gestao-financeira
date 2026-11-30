@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useFinanceData } from '../contexts/FinanceDataContext';
 import {
   buildCashflowSeries,
@@ -136,6 +137,7 @@ export function ReportsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <MonthNavigator />
           <button
             type="button"
             onClick={handleExportCSV}

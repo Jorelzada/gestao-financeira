@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
+import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
 import {
@@ -271,6 +272,7 @@ export function RecurrencesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <MonthNavigator />
           {pendingForActiveMonth.length > 0 && (
             <button
               type="button"
