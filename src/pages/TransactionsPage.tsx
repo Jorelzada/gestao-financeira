@@ -107,28 +107,28 @@ export function TransactionsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="gf-stack-gap gf-page-enter">
       {/* Period KPI Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gf-grid-gap">
         <button
           type="button"
           onClick={() => {
             setTypeFilter('income');
             setStatusFilter('paid');
           }}
-          className={`p-4 rounded-xl bg-white dark:bg-slate-900 border text-left transition-colors ${
+          className={`gf-card p-4 text-left transition-colors ${
             typeFilter === 'income' && statusFilter === 'paid'
-              ? 'border-[#16A34A] ring-1 ring-[#16A34A]'
-              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              ? 'gf-accent-border ring-1 ring-current'
+              : ''
           }`}
         >
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Receitas Recebidas ({formatMonthLabel(activeMonth)})
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-[#16A34A]">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text-success">
             {formatCentsToBRL(monthSummary.paidIncomeCents)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-[11px] gf-text-muted">
             Confirmadas no saldo · clique para filtrar
           </p>
         </button>
@@ -139,19 +139,19 @@ export function TransactionsPage() {
             setTypeFilter('income');
             setStatusFilter('pending');
           }}
-          className={`p-4 rounded-xl bg-white dark:bg-slate-900 border text-left transition-colors ${
+          className={`gf-card p-4 text-left transition-colors ${
             typeFilter === 'income' && statusFilter === 'pending'
-              ? 'border-amber-500 ring-1 ring-amber-500'
-              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              ? 'gf-accent-border ring-1 ring-current'
+              : ''
           }`}
         >
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Receitas Pendentes ({formatMonthLabel(activeMonth)})
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text-warning">
             {formatCentsToBRL(monthSummary.pendingIncomeCents)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-[11px] gf-text-muted tabular-nums">
             A receber · Previsto total: {formatCentsToBRL(monthSummary.incomeCents)}
           </p>
         </button>
@@ -162,19 +162,19 @@ export function TransactionsPage() {
             setTypeFilter('expense');
             setStatusFilter('all');
           }}
-          className={`p-4 rounded-xl bg-white dark:bg-slate-900 border text-left transition-colors ${
+          className={`gf-card p-4 text-left transition-colors ${
             typeFilter === 'expense' && statusFilter === 'all'
-              ? 'border-[#DC2626] ring-1 ring-[#DC2626]'
-              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              ? 'gf-accent-border ring-1 ring-current'
+              : ''
           }`}
         >
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Despesas ({formatMonthLabel(activeMonth)})
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-[#DC2626]">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text-danger">
             {formatCentsToBRL(monthSummary.expenseCents)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-[11px] gf-text-muted tabular-nums">
             Pagas: {formatCentsToBRL(monthSummary.paidExpenseCents)} · A pagar:{' '}
             {formatCentsToBRL(monthSummary.pendingExpenseCents)}
           </p>
@@ -186,21 +186,19 @@ export function TransactionsPage() {
             setTypeFilter('all');
             setStatusFilter('all');
           }}
-          className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-left transition-colors"
+          className="gf-card p-4 text-left transition-colors"
         >
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Resultado Previsto do Mês
           </p>
           <p
             className={`mt-1 text-xl font-bold font-mono tabular-nums ${
-              monthSummary.netCents >= 0
-                ? 'text-slate-900 dark:text-white'
-                : 'text-[#DC2626]'
+              monthSummary.netCents >= 0 ? 'gf-text' : 'gf-text-danger'
             }`}
           >
             {formatCentsToBRL(monthSummary.netCents)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-[11px] gf-text-muted tabular-nums">
             Realizado (recebido - pago):{' '}
             {formatCentsToBRL(monthSummary.paidIncomeCents - monthSummary.paidExpenseCents)}
           </p>
@@ -208,29 +206,27 @@ export function TransactionsPage() {
       </div>
 
       {/* Filters & Action Bar */}
-      <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="gf-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 flex-1">
           <div className="relative flex-1 min-w-[200px] max-w-xs">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 gf-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar descrição..."
-              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="gf-input w-full pl-9 pr-3 py-2 text-sm"
             />
           </div>
 
-          <div className="flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+          <div className="flex items-center p-1 gf-segmented">
             {(['all', 'income', 'expense'] as const).map((val) => (
               <button
                 key={val}
                 type="button"
                 onClick={() => setTypeFilter(val)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  typeFilter === val
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
+                className={`px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  typeFilter === val ? 'gf-segmented-active' : 'gf-text-muted'
                 }`}
               >
                 {val === 'all' ? 'Todos' : val === 'income' ? 'Receitas' : 'Despesas'}
@@ -241,7 +237,7 @@ export function TransactionsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | 'paid' | 'pending')}
-            className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+            className="gf-input px-3 py-2 text-xs font-medium"
           >
             <option value="all">Todos os status</option>
             <option value="paid">Recebida / Paga</option>
@@ -251,7 +247,7 @@ export function TransactionsPage() {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+            className="gf-input px-3 py-2 text-xs font-medium"
           >
             <option value="all">Todas categorias</option>
             {categories.map((cat) => (
@@ -266,8 +262,8 @@ export function TransactionsPage() {
             onClick={() => setOnlyActiveMonth((v) => !v)}
             className={`px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
               onlyActiveMonth
-                ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB] dark:text-blue-400'
-                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                ? 'gf-accent-border gf-bg-primary-soft gf-text-primary'
+                : 'gf-btn-secondary gf-text-muted'
             }`}
           >
             {onlyActiveMonth ? `Somente ${activeMonth}` : 'Todos os meses'}
@@ -280,7 +276,7 @@ export function TransactionsPage() {
             setEditingTx(null);
             setModalOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white transition-colors whitespace-nowrap shrink-0"
+          className="gf-btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Novo Lançamento
@@ -288,13 +284,13 @@ export function TransactionsPage() {
       </div>
 
       {/* Transactions Table */}
-      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <div className="gf-card overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-12 text-center space-y-3">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            <p className="text-sm font-medium gf-text">
               Nenhum lançamento encontrado para os filtros atuais.
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs gf-text-muted">
               Registre receitas, despesas à vista ou compras parceladas no cartão.
             </p>
             <button
@@ -303,7 +299,7 @@ export function TransactionsPage() {
                 setEditingTx(null);
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold"
             >
               <Plus className="w-3.5 h-3.5" />
               Adicionar lançamento
@@ -311,19 +307,19 @@ export function TransactionsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="gf-table text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400 text-left">
-                  <th className="px-4 py-3 font-medium">Data</th>
-                  <th className="px-4 py-3 font-medium">Descrição</th>
-                  <th className="px-4 py-3 font-medium">Categoria</th>
-                  <th className="px-4 py-3 font-medium">Origem</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium text-right">Valor</th>
-                  <th className="px-4 py-3 font-medium text-right">Ações</th>
+                <tr className="text-xs">
+                  <th className="px-4">Data</th>
+                  <th className="px-4">Descrição</th>
+                  <th className="px-4">Categoria</th>
+                  <th className="px-4">Origem</th>
+                  <th className="px-4">Status</th>
+                  <th className="px-4 text-right">Valor</th>
+                  <th className="px-4 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody>
                 {filtered.map((tx) => {
                   const cat = catMap.get(tx.categoryId);
                   const originLabel =
@@ -332,43 +328,38 @@ export function TransactionsPage() {
                       : `${cardMap.get(tx.cardId)?.name ?? 'Cartão'} (${tx.invoiceMonth})`;
 
                   return (
-                    <tr
-                      key={tx.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                    <tr key={tx.id}>
+                      <td className="px-4 text-xs gf-text-muted tabular-nums whitespace-nowrap">
                         {formatDateBR(tx.date)}
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-slate-900 dark:text-slate-100">
+                      <td className="px-4">
+                        <p className="font-medium gf-text">
                           {tx.description}
                         </p>
                         {tx.notes && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">
+                          <p className="text-xs gf-text-muted truncate max-w-xs">
                             {tx.notes}
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      <td className="px-4 text-xs gf-text-muted whitespace-nowrap">
                         {cat?.name ?? 'Outros'}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <td className="px-4 text-xs gf-text-muted whitespace-nowrap">
                         {originLabel}
                         {activeProfileScope === 'all' && (
-                          <span className="text-slate-400 dark:text-slate-500">
+                          <span className="gf-text-muted opacity-80">
                             {' '}
                             · {profileMap.get(resolveEntityProfileId(tx.profileId, profiles))?.name ?? 'Pessoal'}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-4 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => void handleToggleStatus(tx)}
                           className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                            tx.status === 'paid'
-                              ? 'text-[#16A34A]'
-                              : 'text-amber-600 dark:text-amber-400'
+                            tx.status === 'paid' ? 'gf-text-success' : 'gf-text-warning'
                           }`}
                           title="Alternar status"
                         >
@@ -386,14 +377,14 @@ export function TransactionsPage() {
                         </button>
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
-                          tx.type === 'income' ? 'text-[#16A34A]' : 'text-[#DC2626]'
+                        className={`px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                          tx.type === 'income' ? 'gf-text-success' : 'gf-text-danger'
                         }`}
                       >
                         {tx.type === 'income' ? '+' : '-'}
                         {formatCentsToBRL(tx.amountCents)}
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
@@ -402,7 +393,7 @@ export function TransactionsPage() {
                               setModalOpen(true);
                             }}
                             aria-label="Editar lançamento"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#2563EB] hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="p-1.5 rounded-lg gf-text-muted hover:gf-text-primary hover:gf-surface-secondary"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
@@ -410,7 +401,7 @@ export function TransactionsPage() {
                             type="button"
                             onClick={() => setDeletingTx(tx)}
                             aria-label="Excluir lançamento"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#DC2626] hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:gf-surface-secondary"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>

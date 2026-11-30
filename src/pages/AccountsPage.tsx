@@ -125,27 +125,27 @@ export function AccountsPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="gf-stack-gap gf-page-enter">
+      <div className="gf-card gf-card-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Saldo Total Consolidado ({activeAccounts.length} contas ativas)
           </p>
-          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums gf-text">
             {formatCentsToBRL(totalBalance)}
           </p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white whitespace-nowrap shrink-0"
+          className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Nova Conta
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gf-grid-gap">
         {activeAccounts.map((acc) => {
           const currentBalance = computeAccountBalanceCents(
             acc,
@@ -156,7 +156,7 @@ export function AccountsPage() {
           return (
             <div
               key={acc.id}
-              className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4"
+              className="gf-card gf-card-pad flex flex-col justify-between space-y-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -167,10 +167,10 @@ export function AccountsPage() {
                     <Landmark className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <h3 className="text-sm font-semibold gf-text truncate">
                       {acc.name}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <p className="text-xs gf-text-muted truncate">
                       {ACCOUNT_TYPE_LABELS[acc.type]}
                       {acc.institution ? ` · ${acc.institution}` : ''}
                       {activeProfileScope === 'all'
@@ -184,7 +184,7 @@ export function AccountsPage() {
                     type="button"
                     onClick={() => openEdit(acc)}
                     aria-label="Editar conta"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="p-1.5 rounded-lg gf-text-muted hover:gf-text-primary hover:bg-[var(--gf-surface-secondary)] transition-colors"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -193,7 +193,7 @@ export function AccountsPage() {
                     onClick={() => user && void toggleAccountArchived(user.uid, acc.id, true)}
                     aria-label="Arquivar conta"
                     title="Arquivar conta"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="p-1.5 rounded-lg gf-text-muted hover:gf-text-warning hover:bg-[var(--gf-surface-secondary)] transition-colors"
                   >
                     <Archive className="w-4 h-4" />
                   </button>
@@ -201,22 +201,22 @@ export function AccountsPage() {
                     type="button"
                     onClick={() => setDeleting(acc)}
                     aria-label="Excluir conta"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#DC2626] hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:bg-[var(--gf-surface-secondary)] transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-baseline justify-between">
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="pt-3 border-t gf-border-base flex items-baseline justify-between">
+                <span className="text-xs gf-text-muted">
                   Saldo Atual
                 </span>
                 <span
                   className={`text-lg font-bold font-mono tabular-nums ${
                     currentBalance >= 0
-                      ? 'text-slate-900 dark:text-white'
-                      : 'text-[#DC2626]'
+                      ? 'gf-text'
+                      : 'gf-text-danger'
                   }`}
                 >
                   {formatCentsToBRL(currentBalance)}
@@ -228,23 +228,23 @@ export function AccountsPage() {
       </div>
 
       {archivedAccounts.length > 0 && (
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-          <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="gf-card gf-card-pad space-y-3">
+          <h3 className="text-xs font-semibold gf-text-muted">
             Contas Arquivadas ({archivedAccounts.length})
           </h3>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y gf-border-base">
             {archivedAccounts.map((acc) => (
               <div
                 key={acc.id}
                 className="py-2.5 flex items-center justify-between gap-4 text-sm"
               >
-                <span className="text-slate-600 dark:text-slate-300">
+                <span className="gf-text">
                   {acc.name} · {ACCOUNT_TYPE_LABELS[acc.type]}
                 </span>
                 <button
                   type="button"
                   onClick={() => user && void toggleAccountArchived(user.uid, acc.id, false)}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2563EB] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium gf-text-primary hover:underline"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Reativar
@@ -263,13 +263,13 @@ export function AccountsPage() {
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Perfil
             </label>
             <select
               value={profileId}
               onChange={(e) => setProfileId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -280,7 +280,7 @@ export function AccountsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Nome da Conta
             </label>
             <input
@@ -290,19 +290,19 @@ export function AccountsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex.: Conta Corrente Principal"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Tipo
               </label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as AccountType)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 <option value="checking">Conta Corrente</option>
                 <option value="savings">Poupança</option>
@@ -311,7 +311,7 @@ export function AccountsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Instituição (opcional)
               </label>
               <input
@@ -320,13 +320,13 @@ export function AccountsPage() {
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
                 placeholder="Ex.: Banco Digital"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Saldo Inicial (R$)
             </label>
             <input
@@ -334,12 +334,12 @@ export function AccountsPage() {
               inputMode="decimal"
               value={initialBalanceText}
               onChange={(e) => setInitialBalanceText(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
+            <label className="block text-xs font-medium gf-text-muted mb-2">
               Cor de identificação
             </label>
             <div className="flex items-center gap-2">
@@ -349,7 +349,7 @@ export function AccountsPage() {
                   type="button"
                   onClick={() => setColor(c)}
                   className={`w-7 h-7 rounded-lg transition-transform ${
-                    color === c ? 'ring-2 ring-offset-2 ring-[#2563EB] scale-105' : ''
+                    color === c ? 'ring-2 ring-offset-2 ring-[var(--gf-focus)] scale-105' : ''
                   }`}
                   style={{ backgroundColor: c }}
                   aria-label={`Cor ${c}`}
@@ -358,18 +358,18 @@ export function AccountsPage() {
             </div>
           </div>
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary px-4 py-2 text-sm font-semibold"
             >
               {busy ? 'Salvando...' : 'Salvar Conta'}
             </button>

@@ -93,16 +93,16 @@ export function CategoriesPage() {
   const filtered = categories.filter((c) => c.type === tab);
 
   return (
-    <div className="space-y-6">
-      <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg self-start">
+    <div className="gf-stack-gap gf-page-enter">
+      <div className="gf-card gf-card-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="gf-segmented flex items-center p-1 self-start">
           <button
             type="button"
             onClick={() => setTab('expense')}
             className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${
               tab === 'expense'
-                ? 'bg-white dark:bg-slate-900 text-[#DC2626] shadow-sm'
-                : 'text-slate-600 dark:text-slate-300'
+                ? 'gf-segmented-active gf-text-danger'
+                : 'gf-text-muted'
             }`}
           >
             Despesas ({categories.filter((c) => c.type === 'expense').length})
@@ -112,8 +112,8 @@ export function CategoriesPage() {
             onClick={() => setTab('income')}
             className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${
               tab === 'income'
-                ? 'bg-white dark:bg-slate-900 text-[#16A34A] shadow-sm'
-                : 'text-slate-600 dark:text-slate-300'
+                ? 'gf-segmented-active gf-text-success'
+                : 'gf-text-muted'
             }`}
           >
             Receitas ({categories.filter((c) => c.type === 'income').length})
@@ -123,20 +123,20 @@ export function CategoriesPage() {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white whitespace-nowrap shrink-0"
+          className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Nova Categoria
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gf-grid-gap">
         {filtered.map((cat) => {
           const usageCount = transactions.filter((t) => t.categoryId === cat.id).length;
           return (
             <div
               key={cat.id}
-              className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
+              className="gf-card p-4 flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
@@ -146,10 +146,10 @@ export function CategoriesPage() {
                   <Tag className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                  <p className="text-sm font-semibold gf-text truncate">
                     {cat.name}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  <p className="text-xs gf-text-muted tabular-nums">
                     {usageCount} lançamento(s)
                   </p>
                 </div>
@@ -159,7 +159,7 @@ export function CategoriesPage() {
                   type="button"
                   onClick={() => openEdit(cat)}
                   aria-label="Editar categoria"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-1.5 rounded-lg gf-text-muted hover:gf-text-primary hover:bg-[var(--gf-surface-secondary)] transition-colors"
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
@@ -167,7 +167,7 @@ export function CategoriesPage() {
                   type="button"
                   onClick={() => setDeleting(cat)}
                   aria-label="Excluir categoria"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#DC2626] hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:bg-[var(--gf-surface-secondary)] transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -184,7 +184,7 @@ export function CategoriesPage() {
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Nome da Categoria
             </label>
             <input
@@ -194,18 +194,18 @@ export function CategoriesPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex.: Assinaturas, Freelance..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Tipo
             </label>
             <select
               value={type}
               onChange={(e) => setType(e.target.value as TransactionType)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               <option value="expense">Despesa</option>
               <option value="income">Receita</option>
@@ -213,7 +213,7 @@ export function CategoriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
+            <label className="block text-xs font-medium gf-text-muted mb-2">
               Cor
             </label>
             <div className="flex flex-wrap gap-2">
@@ -222,8 +222,8 @@ export function CategoriesPage() {
                   key={c}
                   type="button"
                   onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-lg ${
-                    color === c ? 'ring-2 ring-offset-2 ring-[#2563EB]' : ''
+                  className={`w-7 h-7 rounded-lg transition-transform ${
+                    color === c ? 'ring-2 ring-offset-2 ring-[var(--gf-focus)] scale-105' : ''
                   }`}
                   style={{ backgroundColor: c }}
                   aria-label={`Cor ${c}`}
@@ -232,18 +232,18 @@ export function CategoriesPage() {
             </div>
           </div>
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary px-4 py-2 text-sm font-semibold"
             >
               {busy ? 'Salvando...' : 'Salvar Categoria'}
             </button>

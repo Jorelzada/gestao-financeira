@@ -246,20 +246,20 @@ export function TransactionModal({
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {error && (
-          <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+          <div className="p-3 rounded-lg gf-bg-danger-soft border gf-border-base text-xs gf-text-danger">
             {error}
           </div>
         )}
 
         {/* Type Segmented Control */}
-        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+        <div className="grid grid-cols-2 gap-1 p-1 gf-segmented">
           <button
             type="button"
             onClick={() => setType('expense')}
-            className={`py-2 text-xs font-semibold rounded-md transition-colors ${
+            className={`py-2 text-xs font-semibold transition-colors ${
               type === 'expense'
-                ? 'bg-white dark:bg-slate-900 text-[#DC2626] shadow-sm'
-                : 'text-slate-600 dark:text-slate-300'
+                ? 'gf-segmented-active gf-text-danger'
+                : 'gf-text-muted'
             }`}
           >
             Despesa
@@ -267,10 +267,10 @@ export function TransactionModal({
           <button
             type="button"
             onClick={() => setType('income')}
-            className={`py-2 text-xs font-semibold rounded-md transition-colors ${
+            className={`py-2 text-xs font-semibold transition-colors ${
               type === 'income'
-                ? 'bg-white dark:bg-slate-900 text-[#16A34A] shadow-sm'
-                : 'text-slate-600 dark:text-slate-300'
+                ? 'gf-segmented-active gf-text-success'
+                : 'gf-text-muted'
             }`}
           >
             Receita
@@ -279,13 +279,13 @@ export function TransactionModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Perfil
             </label>
             <select
               value={profileId}
               onChange={(e) => setProfileId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {profiles.map((prof) => (
                 <option key={prof.id} value={prof.id}>
@@ -296,7 +296,7 @@ export function TransactionModal({
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Descrição
             </label>
             <input
@@ -306,12 +306,12 @@ export function TransactionModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Ex.: Supermercado, Salário, Notebook..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="gf-input w-full px-3 py-2 text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               {installmentsCount > 1 ? 'Valor Total (R$)' : 'Valor (R$)'}
             </label>
             <input
@@ -321,12 +321,12 @@ export function TransactionModal({
               value={amountText}
               onChange={(e) => setAmountText(e.target.value)}
               placeholder="0,00"
-              className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Data
             </label>
             <input
@@ -334,18 +334,18 @@ export function TransactionModal({
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="gf-input w-full px-3 py-2 text-sm tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Categoria
             </label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {filteredCategories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -357,13 +357,13 @@ export function TransactionModal({
 
           {type === 'expense' && (
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Forma de Pagamento
               </label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 <option value="account">Conta / Saldo</option>
                 <option value="card" disabled={activeCards.length === 0}>
@@ -377,14 +377,14 @@ export function TransactionModal({
 
           {paymentMethod === 'account' ? (
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Conta Financeira
               </label>
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
                 disabled={activeAccounts.length === 0}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 {activeAccounts.length === 0 ? (
                   <option value="">Sem conta ativa neste perfil</option>
@@ -399,13 +399,13 @@ export function TransactionModal({
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Cartão de Crédito
               </label>
               <select
                 value={cardId}
                 onChange={(e) => setCardId(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 {activeCards.map((card) => (
                   <option key={card.id} value={card.id}>
@@ -418,13 +418,13 @@ export function TransactionModal({
 
           {paymentMethod === 'account' && (
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as TransactionStatus)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 <option value="paid">
                   {type === 'income' ? 'Recebida (já entrou na conta)' : 'Paga'}
@@ -438,7 +438,7 @@ export function TransactionModal({
 
           {!editingTransaction && type === 'expense' && (
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Parcelas
               </label>
               <input
@@ -449,10 +449,10 @@ export function TransactionModal({
                 onChange={(e) =>
                   setInstallmentsCount(Math.max(1, Math.min(72, Number(e.target.value) || 1)))
                 }
-                className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                className="gf-input w-full px-3 py-2 text-sm tabular-nums"
               />
               {installmentsCount > 1 && totalCents > 0 && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                <p className="text-[11px] gf-text-muted mt-1 tabular-nums">
                   {installmentsCount}x de {formatCentsToBRL(perInstallmentPreview)}
                 </p>
               )}
@@ -460,7 +460,7 @@ export function TransactionModal({
           )}
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Observações (opcional)
             </label>
             <input
@@ -469,23 +469,23 @@ export function TransactionModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Detalhes adicionais..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="gf-input w-full px-3 py-2 text-sm"
             />
           </div>
         </div>
 
-        <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+        <div className="pt-3 flex items-center justify-end gap-3 border-t gf-border-base">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="gf-btn-secondary px-4 py-2 text-sm font-medium"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2 text-sm font-semibold rounded-lg gf-accent-btn transition-colors disabled:opacity-60"
+            className="gf-btn-primary px-5 py-2 text-sm font-semibold disabled:opacity-60"
           >
             {saving
               ? 'Salvando...'

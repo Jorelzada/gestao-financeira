@@ -60,70 +60,70 @@ export function AuthScreen() {
   const displayError = localError || authError;
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] dark:bg-[#0B1120] text-[#0F172A] dark:text-slate-100 flex flex-col">
-      <header className="w-full border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+    <div className="min-h-screen gf-canvas flex flex-col">
+      <header className="w-full gf-header-bar">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-8">
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center text-white">
+            <div className="w-8 h-8 rounded-lg gf-btn-primary flex items-center justify-center">
               <Wallet className="w-4 h-4" />
             </div>
-            <span className="text-lg font-bold tracking-tight whitespace-nowrap">
+            <span className="text-lg font-bold tracking-tight gf-text whitespace-nowrap">
               Gestão Financeira
             </span>
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap">
+          <span className="text-xs gf-text-muted hidden sm:inline whitespace-nowrap">
             Controle Financeiro Pessoal
           </span>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-6">
+      <main className="flex-1 flex items-center justify-center p-6 gf-page-enter">
         <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           <section className="lg:col-span-6 flex flex-col justify-center space-y-6">
             <div className="space-y-3">
-              <p className="text-xs font-semibold tracking-wide text-[#2563EB]">
+              <p className="text-xs font-semibold tracking-wide gf-text-primary">
                 GESTÃO FINANCEIRA COMPLETA E PRIVADA
               </p>
-              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight [text-wrap:balance]">
+              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight gf-text leading-tight [text-wrap:balance]">
                 Organize contas, faturas, parcelamentos e patrimônio em um só lugar.
               </h1>
-              <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+              <p className="text-base gf-text-muted leading-relaxed max-w-xl">
                 Acompanhe fluxo de caixa em centavos exatos, controle orçamentos mensais, planeje metas e acompanhe sua evolução patrimonial com isolamento total de dados por usuário.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              <div className="gf-card p-4">
+                <p className="text-sm font-semibold gf-text">
                   Faturas e Parcelamentos
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                <p className="text-xs gf-text-muted mt-1 leading-relaxed">
                   Ciclo automático por dia de fechamento, sem duplicar despesas ao pagar a fatura.
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              <div className="gf-card p-4">
+                <p className="text-sm font-semibold gf-text">
                   Privacidade Garantida
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                <p className="text-xs gf-text-muted mt-1 leading-relaxed">
                   Nunca solicitamos CPF, RG, número de cartão, CVV ou senhas bancárias.
                 </p>
               </div>
             </div>
           </section>
 
-          <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col justify-between space-y-5">
+          <section className="lg:col-span-6 gf-card p-6 sm:p-8 flex flex-col justify-between space-y-5">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+                <h2 className="text-xl font-semibold gf-text">
                   {mode === 'login' ? 'Acessar sua conta' : 'Criar nova conta'}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs gf-text-muted mt-0.5">
                   Entre com e-mail e senha ou acesse em modo anônimo.
                 </p>
               </div>
 
-              <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg shrink-0">
+              <div className="flex items-center p-1 gf-segmented shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -131,10 +131,8 @@ export function AuthScreen() {
                     setLocalError(null);
                     clearAuthMessages();
                   }}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                    mode === 'login'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300'
+                  className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    mode === 'login' ? 'gf-segmented-active' : 'gf-text-muted'
                   }`}
                 >
                   Entrar
@@ -146,10 +144,8 @@ export function AuthScreen() {
                     setLocalError(null);
                     clearAuthMessages();
                   }}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                    mode === 'register'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300'
+                  className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    mode === 'register' ? 'gf-segmented-active' : 'gf-text-muted'
                   }`}
                 >
                   Criar conta
@@ -158,7 +154,7 @@ export function AuthScreen() {
             </div>
 
             {displayError && (
-              <div className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5">
+              <div className="p-3.5 rounded-lg gf-bg-danger-soft border gf-border-base text-xs gf-text-danger flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div className="space-y-1 flex-1">
                   <p className="leading-relaxed">{displayError}</p>
@@ -177,21 +173,21 @@ export function AuthScreen() {
             )}
 
             {authNotice && (
-              <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2.5">
+              <div className="p-3.5 rounded-lg gf-bg-success-soft border gf-border-base text-xs gf-text-success flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                 <p className="leading-relaxed">{authNotice}</p>
               </div>
             )}
 
-            <div className="p-3.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/70 text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2.5">
-              <Info className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-lg gf-bg-primary-soft border gf-border-base text-xs gf-text flex items-start gap-2.5">
+              <Info className="w-4 h-4 gf-text-primary shrink-0 mt-0.5" />
               <div className="space-y-1 leading-relaxed">
-                <p className="font-semibold text-slate-900 dark:text-white">
+                <p className="font-semibold gf-text">
                   Recomendação de segurança e verificação
                 </p>
-                <p>
+                <p className="gf-text-muted">
                   Não use e-mail e senha idênticos aos das suas contas pessoais ou bancárias — crie uma senha exclusiva para este sistema. Porém, informe um{' '}
-                  <strong className="font-semibold text-slate-900 dark:text-white">
+                  <strong className="font-semibold gf-text">
                     e-mail verdadeiro
                   </strong>{' '}
                   que você consiga acessar, pois é obrigatório confirmar o link de verificação enviado para ativar sua conta.
@@ -201,11 +197,11 @@ export function AuthScreen() {
 
             <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   E-mail
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Mail className="w-4 h-4 gf-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     required
@@ -213,14 +209,14 @@ export function AuthScreen() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="voce@exemplo.com"
-                    className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="gf-input w-full pl-9 pr-3 py-2 text-sm"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-medium gf-text-muted">
                     Senha
                   </label>
                   {mode === 'login' && (
@@ -228,14 +224,14 @@ export function AuthScreen() {
                       type="button"
                       disabled={authBusy}
                       onClick={() => void sendPasswordReset(email)}
-                      className="text-xs font-medium text-[#2563EB] hover:underline"
+                      className="text-xs font-medium gf-text-primary hover:underline"
                     >
                       Esqueci minha senha
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 gf-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
@@ -244,13 +240,13 @@ export function AuthScreen() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Mínimo 6 caracteres"
-                    className="w-full pl-9 pr-10 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="gf-input w-full pl-9 pr-10 py-2 text-sm"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 gf-text-muted hover:gf-text"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -259,11 +255,11 @@ export function AuthScreen() {
 
               {mode === 'register' && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium gf-text-muted mb-1">
                     Confirmar Senha
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 gf-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
@@ -272,7 +268,7 @@ export function AuthScreen() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repita sua senha"
-                      className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                      className="gf-input w-full pl-9 pr-3 py-2 text-sm"
                     />
                   </div>
                 </div>
@@ -281,7 +277,7 @@ export function AuthScreen() {
               <button
                 type="submit"
                 disabled={authBusy}
-                className="w-full py-2.5 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white transition-colors disabled:opacity-60"
+                className="gf-btn-primary w-full py-2.5 text-sm font-semibold disabled:opacity-60"
               >
                 {authBusy
                   ? 'Processando...'
@@ -292,23 +288,23 @@ export function AuthScreen() {
             </form>
 
             <div className="relative flex items-center">
-              <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
-              <span className="px-3 text-xs text-slate-400">ou</span>
-              <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+              <div className="flex-grow border-t gf-border-base" />
+              <span className="px-3 text-xs gf-text-muted">ou</span>
+              <div className="flex-grow border-t gf-border-base" />
             </div>
 
             <button
               type="button"
               disabled={authBusy}
               onClick={() => void signInAsGuest()}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition-colors disabled:opacity-60 whitespace-nowrap"
+              className="gf-btn-secondary w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-medium disabled:opacity-60 whitespace-nowrap"
             >
-              <UserCheck className="w-4 h-4 text-[#2563EB] shrink-0" />
+              <UserCheck className="w-4 h-4 gf-text-primary shrink-0" />
               Entrar no Modo Anônimo
             </button>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <ShieldCheck className="w-4 h-4 text-[#16A34A] shrink-0" />
+            <div className="pt-2 border-t gf-border-base flex items-center gap-2 text-xs gf-text-muted">
+              <ShieldCheck className="w-4 h-4 gf-text-success shrink-0" />
               <span>Dados isolados por usuário via Firebase Auth &amp; Firestore Rules.</span>
             </div>
           </section>

@@ -1,11 +1,19 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import {
-  applyAppearanceToDocument,
-  DEFAULT_APPEARANCE,
+  applyStudioAppearanceToDocument,
+  DEFAULT_STUDIO_APPEARANCE,
+  hydrateStudioFromFirestoreCore,
+  mapStudioToFirestoreCore,
   readStoredAppearance,
+  readStoredStudioAppearance,
+  resolveDesignTokens,
+  resolveEffectiveThemeMode,
   sanitizeAppearance,
+  sanitizeStudioAppearance,
   writeStoredAppearance,
+  writeStoredStudioAppearance,
+  type ResolvedDesignTokens,
 } from '../lib/appearance';
 import {
   DEFAULT_BUSINESS_PROFILE_ID,
@@ -40,6 +48,7 @@ import type {
   Goal,
   InvoicePayment,
   Recurrence,
+  StudioAppearancePreferences,
   ThemeMode,
   Transaction,
   Transfer,
@@ -76,6 +85,15 @@ interface FinanceDataContextValue {
   appearance: AppearanceSettings;
   updateAppearance: (next: AppearanceSettings, nextTheme?: ThemeMode) => void;
   resetAppearance: () => void;
+  studioPrefs: StudioAppearancePreferences;
+  savedStudioPrefs: StudioAppearancePreferences;
+  hasUnsavedStudioChanges: boolean;
+  osPrefersDark: boolean;
+  designTokens: ResolvedDesignTokens;
+  setPreviewStudioPrefs: (next: StudioAppearancePreferences | null) => void;
+  commitStudioPrefs: (next?: StudioAppearancePreferences) => void;
+  discardStudioPreview: () => void;
+  resetStudioPrefs: () => void;
   profiles: FinanceProfile[];
   activeProfileScope: string;
   activeProfile: FinanceProfile | null;
@@ -109,6 +127,11 @@ const FinanceDataContext = createContext<FinanceDataContextValue | null>(null);
 
 const THEME_STORAGE_KEY = 'financeflow_theme';
 
+function readInitialOsDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 function readInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'light';
   const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -116,11 +139,41 @@ function readInitialTheme(): ThemeMode {
   return 'light';
 }
 
+function readInitialStudio(): StudioAppearancePreferences {
+  const stored = readStoredStudioAppearance();
+  if (stored) return stored;
+  const legacyAppearance = readStoredAppearance();
+  const legacyTheme = readInitialTheme();
+  return hydrateStudioFromFirestoreCore(legacyAppearance, legacyTheme);
+}
+
 export function FinanceDataProvider({ children }: { children: React.ReactNode }) {
   const { user, emailVerified, authReady } = useAuth();
 
-  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
-  const [appearance, setAppearance] = useState<AppearanceSettings>(readStoredAppearance);
+  const [osPrefersDark, setOsPrefersDark] = useState<boolean>(readInitialOsDark);
+  const [savedStudioPrefs, setSavedStudioPrefs] =
+    useState<StudioAppearancePreferences>(readInitialStudio);
+  const [previewStudioPrefs, setPreviewStudioPrefs] =
+    useState<StudioAppearancePreferences | null>(null);
+
+  const studioPrefs = previewStudioPrefs ?? savedStudioPrefs;
+  const hasUnsavedStudioChanges = previewStudioPrefs !== null;
+
+  const theme = useMemo<ThemeMode>(
+    () => resolveEffectiveThemeMode(studioPrefs.appearanceMode, osPrefersDark),
+    [studioPrefs.appearanceMode, osPrefersDark]
+  );
+
+  const designTokens = useMemo(
+    () => resolveDesignTokens(studioPrefs, osPrefersDark),
+    [studioPrefs, osPrefersDark]
+  );
+
+  const appearance = useMemo<AppearanceSettings>(
+    () => mapStudioToFirestoreCore(studioPrefs, theme).appearance,
+    [studioPrefs, theme]
+  );
+
   const [activeMonth, setActiveMonth] = useState<string>(getCurrentMonthKey);
   const [activeProfileScope, setActiveProfileScopeState] = useState<string>('all');
   const [loading, setLoading] = useState(true);
@@ -140,21 +193,73 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
   const [rawDebts, setRawDebts] = useState<Debt[]>([]);
   const [rawAssets, setRawAssets] = useState<Asset[]>([]);
 
-  // Synchronize <html> .dark class + CSS variables for personalization
+  // Track OS prefers-color-scheme changes for "Automático" mode
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setOsPrefersDark(e.matches);
+    setOsPrefersDark(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  // Synchronize <html> .dark class + all design system CSS variables on every change (including live preview)
+  useEffect(() => {
+    applyStudioAppearanceToDocument(studioPrefs, osPrefersDark);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     }
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-    applyAppearanceToDocument(appearance, theme);
-    writeStoredAppearance(appearance);
-  }, [theme, appearance]);
+  }, [studioPrefs, osPrefersDark, theme]);
+
+  // Persist saved studio preferences to localStorage whenever committed
+  useEffect(() => {
+    writeStoredStudioAppearance(savedStudioPrefs, user?.uid);
+    const core = mapStudioToFirestoreCore(
+      savedStudioPrefs,
+      resolveEffectiveThemeMode(savedStudioPrefs.appearanceMode, osPrefersDark)
+    );
+    writeStoredAppearance(core.appearance);
+  }, [savedStudioPrefs, user?.uid, osPrefersDark]);
+
+  // When authenticated user changes, load that user's saved studio profile if available
+  useEffect(() => {
+    if (!authReady) return;
+    setPreviewStudioPrefs(null);
+    if (user?.uid) {
+      const perUser = readStoredStudioAppearance(user.uid);
+      if (perUser) {
+        setSavedStudioPrefs(perUser);
+      }
+    }
+  }, [authReady, user?.uid]);
+
+  const commitStudioPrefs = (next?: StudioAppearancePreferences) => {
+    const target = sanitizeStudioAppearance(next ?? previewStudioPrefs ?? savedStudioPrefs);
+    setSavedStudioPrefs(target);
+    setPreviewStudioPrefs(null);
+    writeStoredStudioAppearance(target, user?.uid);
+    const resolvedTheme = resolveEffectiveThemeMode(target.appearanceMode, osPrefersDark);
+    const core = mapStudioToFirestoreCore(target, resolvedTheme);
+    writeStoredAppearance(core.appearance);
+    if (user && (user.isAnonymous || emailVerified)) {
+      void updateUserAppearance(user.uid, core.appearance, core.theme);
+    }
+  };
+
+  const discardStudioPreview = () => {
+    setPreviewStudioPrefs(null);
+  };
+
+  const resetStudioPrefs = () => {
+    commitStudioPrefs(DEFAULT_STUDIO_APPEARANCE);
+  };
 
   const setThemeMode = (mode: ThemeMode) => {
-    setTheme(mode);
+    const nextStudio = sanitizeStudioAppearance({
+      ...savedStudioPrefs,
+      appearanceMode: mode,
+    });
+    commitStudioPrefs(nextStudio);
     if (user && (user.isAnonymous || emailVerified)) {
       void updateUserTheme(user.uid, mode);
     }
@@ -166,17 +271,20 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
 
   const updateAppearance = (next: AppearanceSettings, nextTheme?: ThemeMode) => {
     const sanitized = sanitizeAppearance(next);
-    setAppearance(sanitized);
-    if (nextTheme === 'light' || nextTheme === 'dark') {
-      setTheme(nextTheme);
-    }
-    if (user && (user.isAnonymous || emailVerified)) {
-      void updateUserAppearance(user.uid, sanitized, nextTheme);
-    }
+    const hydrated = hydrateStudioFromFirestoreCore(sanitized, nextTheme ?? theme);
+    commitStudioPrefs({
+      ...savedStudioPrefs,
+      ...hydrated,
+      navigation: savedStudioPrefs.navigation,
+      dashboard: savedStudioPrefs.dashboard,
+      charts: savedStudioPrefs.charts,
+      tables: savedStudioPrefs.tables,
+      accessibility: savedStudioPrefs.accessibility,
+    });
   };
 
   const resetAppearance = () => {
-    updateAppearance(DEFAULT_APPEARANCE, 'light');
+    resetStudioPrefs();
   };
 
   const setActiveProfileScope = (scope: string) => {
@@ -257,11 +365,14 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
           if (snap.exists()) {
             const data = { id: snap.id, ...snap.data() } as UserSettings;
             setSettings(data);
-            if (data.theme === 'dark' || data.theme === 'light') {
-              setTheme(data.theme);
-            }
-            if (data.appearance) {
-              setAppearance(sanitizeAppearance(data.appearance));
+            const hasLocalStudio = Boolean(readStoredStudioAppearance(uid));
+            if (!hasLocalStudio && (data.appearance || data.theme)) {
+              setSavedStudioPrefs(
+                hydrateStudioFromFirestoreCore(
+                  data.appearance,
+                  data.theme === 'dark' ? 'dark' : 'light'
+                )
+              );
             }
             if (typeof data.activeProfileScope === 'string' && data.activeProfileScope.trim()) {
               setActiveProfileScopeState(data.activeProfileScope);
@@ -529,6 +640,15 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
         appearance,
         updateAppearance,
         resetAppearance,
+        studioPrefs,
+        savedStudioPrefs,
+        hasUnsavedStudioChanges,
+        osPrefersDark,
+        designTokens,
+        setPreviewStudioPrefs,
+        commitStudioPrefs,
+        discardStudioPreview,
+        resetStudioPrefs,
         profiles: effectiveProfiles,
         activeProfileScope: safeScope,
         activeProfile,

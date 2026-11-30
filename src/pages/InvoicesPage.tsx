@@ -62,13 +62,13 @@ export function InvoicesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="gf-stack-gap gf-page-enter">
+      <div className="gf-card gf-card-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-semibold gf-text">
             Faturas de Cartão de Crédito
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs gf-text-muted mt-0.5">
             Ao pagar uma fatura, o saldo da conta escolhida é debitado sem duplicar as compras nos relatórios de despesas.
           </p>
         </div>
@@ -76,7 +76,7 @@ export function InvoicesPage() {
         <select
           value={selectedCardId}
           onChange={(e) => setSelectedCardId(e.target.value)}
-          className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+          className="gf-input px-3 py-2 text-sm"
         >
           <option value="all">Todos os cartões</option>
           {cards.map((c) => (
@@ -88,11 +88,11 @@ export function InvoicesPage() {
       </div>
 
       {invoices.length === 0 ? (
-        <div className="p-12 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-2">
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+        <div className="gf-card p-12 text-center space-y-2">
+          <p className="text-sm font-medium gf-text">
             Nenhuma fatura gerada até o momento.
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Registre despesas utilizando um cartão de crédito para visualizar os ciclos de fatura aqui.
           </p>
         </div>
@@ -107,17 +107,14 @@ export function InvoicesPage() {
                   : 'Fatura Aberta';
             const statusColor =
               inv.status === 'paid'
-                ? 'text-[#16A34A]'
+                ? 'gf-text-success'
                 : inv.status === 'closed'
-                  ? 'text-[#DC2626]'
-                  : 'text-[#2563EB]';
+                  ? 'gf-text-danger'
+                  : 'gf-text-primary';
 
             return (
-              <div
-                key={inv.key}
-                className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden"
-              >
-                <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800">
+              <div key={inv.key} className="gf-card overflow-hidden">
+                <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b gf-border-base">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -126,10 +123,10 @@ export function InvoicesPage() {
                       <CreditCard className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      <h3 className="text-sm font-semibold gf-text">
                         {inv.cardName} · {formatMonthLabel(inv.invoiceMonth)}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs gf-text-muted">
                         <span className={`font-semibold ${statusColor}`}>{statusLabel}</span>
                         {' · '}
                         Fecha dia {inv.closingDay} · Vence dia {inv.dueDay}
@@ -141,8 +138,8 @@ export function InvoicesPage() {
 
                   <div className="flex items-center gap-4">
                     <div className="text-right">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Total da Fatura</p>
-                      <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                      <p className="text-xs gf-text-muted">Total da Fatura</p>
+                      <p className="text-lg font-bold font-mono tabular-nums gf-text">
                         {formatCentsToBRL(inv.totalCents)}
                       </p>
                     </div>
@@ -152,7 +149,7 @@ export function InvoicesPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleRevert(inv)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                        className="gf-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         Estornar Pagamento
@@ -162,7 +159,8 @@ export function InvoicesPage() {
                         type="button"
                         disabled={activeAccounts.length === 0}
                         onClick={() => openPayModal(inv)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#16A34A] hover:bg-green-700 text-white disabled:opacity-50 whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg text-white disabled:opacity-50 whitespace-nowrap"
+                        style={{ backgroundColor: 'var(--gf-success)' }}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Pagar Fatura
@@ -172,20 +170,20 @@ export function InvoicesPage() {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <table className="gf-table text-sm">
+                    <tbody>
                       {inv.transactions.map((tx) => (
-                        <tr key={tx.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                          <td className="px-5 py-2.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                        <tr key={tx.id}>
+                          <td className="px-5 text-xs gf-text-muted tabular-nums whitespace-nowrap">
                             {formatDateBR(tx.date)}
                           </td>
-                          <td className="px-4 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                          <td className="px-4 font-medium gf-text">
                             {tx.description}
                           </td>
-                          <td className="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          <td className="px-4 text-xs gf-text-muted whitespace-nowrap">
                             {catMap.get(tx.categoryId)?.name ?? 'Outros'}
                           </td>
-                          <td className="px-5 py-2.5 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                          <td className="px-5 text-right font-mono tabular-nums font-medium gf-text whitespace-nowrap">
                             {formatCentsToBRL(tx.amountCents)}
                           </td>
                         </tr>
@@ -210,21 +208,21 @@ export function InvoicesPage() {
         onClose={() => setPayingInvoice(null)}
       >
         <form onSubmit={(e) => void handleConfirmPay(e)} className="space-y-4">
-          <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between">
-            <span className="text-xs text-slate-600 dark:text-slate-300">Valor a debitar</span>
-            <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <div className="p-4 rounded-lg gf-surface-secondary border gf-border-base flex items-center justify-between">
+            <span className="text-xs gf-text-muted">Valor a debitar</span>
+            <span className="text-lg font-bold font-mono tabular-nums gf-text">
               {formatCentsToBRL(payingInvoice?.totalCents ?? 0)}
             </span>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Conta Pagadora
             </label>
             <select
               value={payAccountId}
               onChange={(e) => setPayAccountId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {activeAccounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
@@ -235,7 +233,7 @@ export function InvoicesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Data do Pagamento
             </label>
             <input
@@ -243,22 +241,23 @@ export function InvoicesPage() {
               required
               value={payDate}
               onChange={(e) => setPayDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm tabular-nums"
             />
           </div>
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setPayingInvoice(null)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#16A34A] hover:bg-green-700 text-white"
+              className="px-4 py-2 text-sm font-semibold rounded-lg text-white"
+              style={{ backgroundColor: 'var(--gf-success)' }}
             >
               {busy ? 'Quitando...' : 'Confirmar Pagamento'}
             </button>

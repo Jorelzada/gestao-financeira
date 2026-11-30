@@ -40,18 +40,18 @@ export function Modal({
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]`}
+        className={`w-full ${maxWidthClass} gf-card shadow-xl overflow-hidden flex flex-col max-h-[90vh] gf-page-enter`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b gf-border-base">
           <div>
             <h2
               id="modal-title"
-              className="text-base font-semibold text-slate-900 dark:text-slate-100"
+              className="text-base font-semibold gf-text"
             >
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs gf-text-muted mt-0.5">
                 {subtitle}
               </p>
             )}
@@ -60,7 +60,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Fechar janela"
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg gf-text-muted hover:gf-text hover:gf-surface-secondary transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -94,7 +94,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Modal open={open} title={title} onClose={onCancel} maxWidthClass="max-w-md">
-      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+      <p className="text-sm gf-text-muted leading-relaxed">
         {description}
       </p>
       <div className="mt-6 flex items-center justify-end gap-3">
@@ -102,7 +102,7 @@ export function ConfirmDialog({
           type="button"
           onClick={onCancel}
           disabled={busy}
-          className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+          className="gf-btn-secondary px-4 py-2 text-sm font-medium whitespace-nowrap"
         >
           Cancelar
         </button>
@@ -110,10 +110,8 @@ export function ConfirmDialog({
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className={`px-4 py-2 text-sm font-medium rounded-lg text-white transition-colors whitespace-nowrap disabled:opacity-60 ${
-            danger
-              ? 'bg-[#DC2626] hover:bg-red-700'
-              : 'bg-[#2563EB] hover:bg-blue-700'
+          className={`px-4 py-2 text-sm font-medium whitespace-nowrap disabled:opacity-60 ${
+            danger ? 'gf-btn-danger' : 'gf-btn-primary'
           }`}
         >
           {busy ? 'Processando...' : confirmLabel}

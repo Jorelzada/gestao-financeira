@@ -259,13 +259,13 @@ export function RecurrencesPage() {
   const nextOfActiveMonth = shiftMonth(activeMonth, 1);
 
   return (
-    <div className="space-y-6">
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="gf-stack-gap gf-page-enter">
+      <div className="gf-card gf-card-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-semibold gf-text">
             Modelos Recorrentes ({recurrences.length})
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs gf-text-muted mt-0.5">
             Ao cadastrar uma recorrência com sua data, o sistema define automaticamente como paga ou a pagar conforme o dia de hoje e já replica para o mês seguinte.
           </p>
         </div>
@@ -276,7 +276,8 @@ export function RecurrencesPage() {
               type="button"
               disabled={busy}
               onClick={() => void handleGenerateAllPending()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#16A34A] hover:bg-green-700 text-white whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg text-white whitespace-nowrap transition-opacity hover:opacity-90"
+              style={{ backgroundColor: 'var(--gf-success)' }}
             >
               <Zap className="w-3.5 h-3.5" />
               Gerar {pendingForActiveMonth.length} Pendente(s) em {activeMonth}
@@ -285,7 +286,7 @@ export function RecurrencesPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white whitespace-nowrap"
+            className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             Nova Recorrência
@@ -294,16 +295,16 @@ export function RecurrencesPage() {
       </div>
 
       {recurrences.length === 0 ? (
-        <div className="p-12 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+        <div className="gf-card p-12 text-center space-y-3">
+          <p className="text-sm font-medium gf-text">
             Nenhuma recorrência cadastrada.
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Cadastre despesas e receitas fixas com a data de vencimento; o sistema marca automaticamente o status e agenda no mês seguinte.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gf-grid-gap">
           {recurrences.map((rec) => {
             const txActive = hasTxInMonth(rec.id, activeMonth);
             const txNext = hasTxInMonth(rec.id, nextOfActiveMonth);
@@ -313,18 +314,18 @@ export function RecurrencesPage() {
             return (
               <div
                 key={rec.id}
-                className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4"
+                className="gf-card gf-card-pad flex flex-col justify-between space-y-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-lg gf-surface-secondary gf-text flex items-center justify-center shrink-0">
                       <Repeat className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 space-y-1">
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      <h3 className="text-sm font-semibold gf-text truncate">
                         {rec.description}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs gf-text-muted">
                         Todo dia {rec.dayOfMonth} · {catMap.get(rec.categoryId)?.name ?? 'Outros'} ·{' '}
                         {rec.active ? 'Ativa' : 'Pausada'}
                         {activeProfileScope === 'all'
@@ -345,8 +346,8 @@ export function RecurrencesPage() {
                             }
                             className={`inline-flex items-center gap-1 font-semibold ${
                               txActive.status === 'paid'
-                                ? 'text-[#16A34A]'
-                                : 'text-amber-600 dark:text-amber-400'
+                                ? 'gf-text-success'
+                                : 'gf-text-warning'
                             }`}
                             title="Clique para alternar o status neste mês"
                           >
@@ -367,13 +368,13 @@ export function RecurrencesPage() {
                             )}
                           </button>
                         ) : (
-                          <span className="text-slate-500 dark:text-slate-400">
+                          <span className="gf-text-muted">
                             Previsto em {formatDateBR(expectedDateActive)}:{' '}
                             <strong
                               className={
                                 autoExpectedStatus === 'paid'
-                                  ? 'text-[#16A34A]'
-                                  : 'text-amber-600 dark:text-amber-400'
+                                  ? 'gf-text-success'
+                                  : 'gf-text-warning'
                               }
                             >
                               {autoExpectedStatus === 'paid'
@@ -388,7 +389,7 @@ export function RecurrencesPage() {
                         )}
 
                         {txNext && (
-                          <span className="text-slate-500 dark:text-slate-400">
+                          <span className="gf-text-muted">
                             · Próx. mês ({nextOfActiveMonth}):{' '}
                             {txNext.status === 'paid'
                               ? rec.type === 'income'
@@ -404,7 +405,7 @@ export function RecurrencesPage() {
                   </div>
                   <span
                     className={`font-mono tabular-nums text-base font-bold whitespace-nowrap ${
-                      rec.type === 'income' ? 'text-[#16A34A]' : 'text-[#DC2626]'
+                      rec.type === 'income' ? 'gf-text-success' : 'gf-text-danger'
                     }`}
                   >
                     {rec.type === 'income' ? '+' : '-'}
@@ -412,15 +413,15 @@ export function RecurrencesPage() {
                   </span>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t gf-border-base flex items-center justify-between gap-2">
                   <button
                     type="button"
                     disabled={busy || !rec.active || Boolean(txActive)}
                     onClick={() => void handleGenerateOne(rec)}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
                       txActive
-                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-default'
-                        : 'bg-[#2563EB]/10 text-[#2563EB] hover:bg-[#2563EB]/20 disabled:opacity-50'
+                        ? 'gf-surface-secondary gf-text-muted cursor-default'
+                        : 'gf-btn-soft disabled:opacity-50'
                     }`}
                   >
                     {txActive
@@ -436,7 +437,7 @@ export function RecurrencesPage() {
                       }
                       aria-label={rec.active ? 'Pausar recorrência' : 'Ativar recorrência'}
                       title={rec.active ? 'Pausar' : 'Ativar'}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="p-1.5 rounded-lg gf-text-muted hover:gf-text-warning hover:bg-[var(--gf-surface-secondary)] transition-colors"
                     >
                       {rec.active ? (
                         <PauseCircle className="w-4 h-4" />
@@ -448,7 +449,7 @@ export function RecurrencesPage() {
                       type="button"
                       onClick={() => openEdit(rec)}
                       aria-label="Editar recorrência"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="p-1.5 rounded-lg gf-text-muted hover:gf-text-primary hover:bg-[var(--gf-surface-secondary)] transition-colors"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -456,7 +457,7 @@ export function RecurrencesPage() {
                       type="button"
                       onClick={() => setDeleting(rec)}
                       aria-label="Excluir recorrência"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#DC2626] hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:bg-[var(--gf-surface-secondary)] transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -479,14 +480,14 @@ export function RecurrencesPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+          <div className="gf-segmented grid grid-cols-2 gap-1 p-1">
             <button
               type="button"
               onClick={() => setType('expense')}
-              className={`py-2 text-xs font-semibold rounded-md ${
+              className={`py-2 text-xs font-semibold rounded-md transition-colors ${
                 type === 'expense'
-                  ? 'bg-white dark:bg-slate-900 text-[#DC2626] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'gf-segmented-active gf-text-danger'
+                  : 'gf-text-muted'
               }`}
             >
               Despesa / Dívida Fixa
@@ -494,10 +495,10 @@ export function RecurrencesPage() {
             <button
               type="button"
               onClick={() => setType('income')}
-              className={`py-2 text-xs font-semibold rounded-md ${
+              className={`py-2 text-xs font-semibold rounded-md transition-colors ${
                 type === 'income'
-                  ? 'bg-white dark:bg-slate-900 text-[#16A34A] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'gf-segmented-active gf-text-success'
+                  : 'gf-text-muted'
               }`}
             >
               Receita Fixa
@@ -505,13 +506,13 @@ export function RecurrencesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Perfil
             </label>
             <select
               value={profileId}
               onChange={(e) => setProfileId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -522,7 +523,7 @@ export function RecurrencesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Descrição
             </label>
             <input
@@ -532,13 +533,13 @@ export function RecurrencesPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Ex.: Aluguel, Internet, Financiamento, Salário..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Valor (R$)
               </label>
               <input
@@ -548,13 +549,13 @@ export function RecurrencesPage() {
                 value={amountText}
                 onChange={(e) => setAmountText(e.target.value)}
                 placeholder="0,00"
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
               />
             </div>
 
             {editing ? (
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Dia do Mês (1-31)
                 </label>
                 <input
@@ -566,12 +567,12 @@ export function RecurrencesPage() {
                   onChange={(e) =>
                     setDayOfMonth(Math.max(1, Math.min(31, Number(e.target.value) || 1)))
                   }
-                  className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm tabular-nums"
                 />
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Data de Referência
                 </label>
                 <input
@@ -586,19 +587,19 @@ export function RecurrencesPage() {
                       setDayOfMonth(Math.max(1, Math.min(31, parsedDay)));
                     }
                   }}
-                  className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm tabular-nums"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Frequência
               </label>
               <select
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as RecurrenceFrequency)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 <option value="monthly">Mensal</option>
                 <option value="weekly">Semanal</option>
@@ -609,13 +610,13 @@ export function RecurrencesPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Categoria
               </label>
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 {categories
                   .filter((c) => c.type === type)
@@ -629,13 +630,13 @@ export function RecurrencesPage() {
 
             {type === 'expense' && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Forma de Pagamento
                 </label>
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm"
                 >
                   <option value="account">Conta</option>
                   <option value="card" disabled={activeCards.length === 0}>
@@ -647,13 +648,13 @@ export function RecurrencesPage() {
 
             {paymentMethod === 'account' ? (
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Conta
                 </label>
                 <select
                   value={accountId}
                   onChange={(e) => setAccountId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm"
                 >
                   {activeAccounts.map((acc) => (
                     <option key={acc.id} value={acc.id}>
@@ -664,13 +665,13 @@ export function RecurrencesPage() {
               </div>
             ) : (
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Cartão
                 </label>
                 <select
                   value={cardId}
                   onChange={(e) => setCardId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm"
                 >
                   {activeCards.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -683,17 +684,17 @@ export function RecurrencesPage() {
           </div>
 
           {!editing && startDate && (
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
-              <p className="font-semibold text-slate-900 dark:text-white">
+            <div className="p-3.5 rounded-lg gf-surface-secondary border gf-border-base space-y-1.5 text-xs">
+              <p className="font-semibold gf-text">
                 Detecção automática (hoje é {formatDateBR(todayStr)}):
               </p>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+              <div className="flex items-center justify-between gf-text-muted">
                 <span>Em {formatDateBR(startDate)}:</span>
                 <span
                   className={`font-semibold ${
                     previewBaseStatus === 'paid'
-                      ? 'text-[#16A34A]'
-                      : 'text-amber-600 dark:text-amber-400'
+                      ? 'gf-text-success'
+                      : 'gf-text-warning'
                   }`}
                 >
                   {previewBaseStatus === 'paid'
@@ -705,13 +706,13 @@ export function RecurrencesPage() {
                       : 'A pagar (Pendente)'}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+              <div className="flex items-center justify-between gf-text-muted">
                 <span>Mês seguinte ({formatDateBR(previewNextDate)}):</span>
                 <span
                   className={`font-semibold ${
                     previewNextStatus === 'paid'
-                      ? 'text-[#16A34A]'
-                      : 'text-amber-600 dark:text-amber-400'
+                      ? 'gf-text-success'
+                      : 'gf-text-warning'
                   }`}
                 >
                   {previewNextStatus === 'paid'
@@ -726,18 +727,18 @@ export function RecurrencesPage() {
             </div>
           )}
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary px-4 py-2 text-sm font-semibold"
             >
               {busy ? 'Salvando...' : 'Salvar Recorrência'}
             </button>

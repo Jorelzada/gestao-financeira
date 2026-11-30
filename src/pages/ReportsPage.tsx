@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Download, FileSpreadsheet, FileJson } from 'lucide-react';
 import {
   CartesianGrid,
@@ -47,6 +47,8 @@ export function ReportsPage() {
     debts,
     assets,
     recurrences,
+    studioPrefs,
+    designTokens,
   } = useFinanceData();
 
   const [monthsRange, setMonthsRange] = useState<6 | 12>(12);
@@ -112,15 +114,23 @@ export function ReportsPage() {
     );
   };
 
+  const tooltipStyle: React.CSSProperties = {
+    backgroundColor: designTokens.surface,
+    borderColor: designTokens.border,
+    color: designTokens.foreground,
+    borderRadius: 'var(--gf-radius-control)',
+    fontSize: '12px',
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="gf-stack-gap gf-page-enter">
       {/* Export Bar */}
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="gf-card gf-card-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-semibold gf-text">
             Exportação de Dados Financeiros
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs gf-text-muted mt-0.5">
             Exporte seus lançamentos para planilhas (CSV compatível com Excel) ou gere um backup completo em JSON.
           </p>
         </div>
@@ -129,7 +139,7 @@ export function ReportsPage() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white whitespace-nowrap"
+            className="gf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
           >
             <FileSpreadsheet className="w-4 h-4" />
             Exportar CSV ({transactions.length})
@@ -137,7 +147,7 @@ export function ReportsPage() {
           <button
             type="button"
             onClick={handleExportJSON}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="gf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
           >
             <FileJson className="w-4 h-4" />
             Backup JSON
@@ -146,68 +156,66 @@ export function ReportsPage() {
       </div>
 
       {/* Summary KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gf-grid-gap">
+        <div className="gf-card p-4">
+          <p className="text-xs gf-text-muted">
             Receitas Recebidas ({formatMonthLabel(activeMonth)})
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-[#16A34A]">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text-success">
             {formatCentsToBRL(summary.paidIncomeCents)}
           </p>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="gf-card p-4">
+          <p className="text-xs gf-text-muted">
             Receitas Pendentes (A receber)
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text-warning">
             {formatCentsToBRL(summary.pendingIncomeCents)}
           </p>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="gf-card p-4">
+          <p className="text-xs gf-text-muted">
             Taxa de Poupança ({formatMonthLabel(activeMonth)})
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text">
             {summary.savingsRatePercent}%
           </p>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="gf-card p-4">
+          <p className="text-xs gf-text-muted">
             Despesas em Conta / Débito
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text">
             {formatCentsToBRL(accountExpenseCents)}
           </p>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="gf-card p-4">
+          <p className="text-xs gf-text-muted">
             Despesas no Cartão de Crédito
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text">
             {formatCentsToBRL(cardExpenseCents)}
           </p>
         </div>
       </div>
 
       {/* Multi-month Trend Chart */}
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      <div className="gf-card gf-card-pad space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-sm font-semibold gf-text">
               Evolução Mensal (Receitas, Despesas e Saldo)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs gf-text-muted">
               Comparativo histórico encerrando em {formatMonthLabel(activeMonth)}
             </p>
           </div>
-          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg self-start">
+          <div className="flex items-center p-1 gf-segmented self-start">
             <button
               type="button"
               onClick={() => setMonthsRange(6)}
-              className={`px-3 py-1 text-xs font-medium rounded-md ${
-                monthsRange === 6
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300'
+              className={`px-3 py-1 text-xs font-medium ${
+                monthsRange === 6 ? 'gf-segmented-active' : 'gf-text-muted'
               }`}
             >
               6 meses
@@ -215,10 +223,8 @@ export function ReportsPage() {
             <button
               type="button"
               onClick={() => setMonthsRange(12)}
-              className={`px-3 py-1 text-xs font-medium rounded-md ${
-                monthsRange === 12
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300'
+              className={`px-3 py-1 text-xs font-medium ${
+                monthsRange === 12 ? 'gf-segmented-active' : 'gf-text-muted'
               }`}
             >
               12 meses
@@ -229,13 +235,19 @@ export function ReportsPage() {
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={series} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" opacity={0.35} />
-              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
+              {studioPrefs.charts.showGrid && (
+                <CartesianGrid strokeDasharray="3 3" stroke={designTokens.gridColor} />
+              )}
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 12, fill: designTokens.mutedForeground }}
+              />
               <YAxis
-                tick={{ fontSize: 11, fill: '#64748B' }}
+                tick={{ fontSize: 11, fill: designTokens.mutedForeground }}
                 tickFormatter={(v) => `R$ ${Number(v).toLocaleString('pt-BR')}`}
               />
               <Tooltip
+                contentStyle={tooltipStyle}
                 formatter={(value) =>
                   new Intl.NumberFormat('pt-BR', {
                     style: 'currency',
@@ -243,29 +255,29 @@ export function ReportsPage() {
                   }).format(Number(value ?? 0))
                 }
               />
-              <Legend />
+              {studioPrefs.charts.showLegend && <Legend />}
               <Line
                 type="monotone"
                 dataKey="receitas"
                 name="Receitas"
-                stroke="#16A34A"
-                strokeWidth={2}
+                stroke={designTokens.incomeColor}
+                strokeWidth={studioPrefs.charts.lineWidth}
                 dot={{ r: 3 }}
               />
               <Line
                 type="monotone"
                 dataKey="despesas"
                 name="Despesas"
-                stroke="#DC2626"
-                strokeWidth={2}
+                stroke={designTokens.expenseColor}
+                strokeWidth={studioPrefs.charts.lineWidth}
                 dot={{ r: 3 }}
               />
               <Line
                 type="monotone"
                 dataKey="saldo"
                 name="Resultado Líquido"
-                stroke="#2563EB"
-                strokeWidth={2}
+                stroke={designTokens.netColor}
+                strokeWidth={studioPrefs.charts.lineWidth}
                 dot={{ r: 3 }}
               />
             </LineChart>
@@ -274,18 +286,18 @@ export function ReportsPage() {
       </div>
 
       {/* Category Rankings */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gf-grid-gap">
+        <div className="gf-card gf-card-pad space-y-3">
+          <h3 className="text-sm font-semibold gf-text">
             Ranking de Despesas — {formatMonthLabel(activeMonth)}
           </h3>
           {expenseCategories.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">
+            <p className="text-xs gf-text-muted py-6 text-center">
               Nenhuma despesa registrada neste mês.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {expenseCategories.map((item) => (
+            <div className="divide-y gf-border-base">
+              {expenseCategories.map((item, idx) => (
                 <div
                   key={item.categoryId}
                   className="py-2.5 flex items-center justify-between text-sm"
@@ -293,11 +305,16 @@ export function ReportsPage() {
                   <div className="flex items-center gap-2.5">
                     <span
                       className="w-2.5 h-2.5 rounded-sm"
-                      style={{ backgroundColor: item.color }}
+                      style={{
+                        backgroundColor:
+                          studioPrefs.charts.palette === 'financial'
+                            ? item.color
+                            : designTokens.charts[idx % designTokens.charts.length],
+                      }}
                     />
-                    <span className="text-slate-800 dark:text-slate-200">{item.name}</span>
+                    <span className="gf-text">{item.name}</span>
                   </div>
-                  <span className="font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-white">
+                  <span className="font-mono tabular-nums text-xs font-semibold gf-text">
                     {item.percentage}% · {formatCentsToBRL(item.amountCents)}
                   </span>
                 </div>
@@ -306,17 +323,17 @@ export function ReportsPage() {
           )}
         </div>
 
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="gf-card gf-card-pad space-y-3">
+          <h3 className="text-sm font-semibold gf-text">
             Fontes de Receita — {formatMonthLabel(activeMonth)}
           </h3>
           {incomeCategories.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">
+            <p className="text-xs gf-text-muted py-6 text-center">
               Nenhuma receita registrada neste mês.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {incomeCategories.map((item) => (
+            <div className="divide-y gf-border-base">
+              {incomeCategories.map((item, idx) => (
                 <div
                   key={item.categoryId}
                   className="py-2.5 flex items-center justify-between gap-2 text-sm"
@@ -325,16 +342,21 @@ export function ReportsPage() {
                     <div className="flex items-center gap-2.5">
                       <span
                         className="w-2.5 h-2.5 rounded-sm shrink-0"
-                        style={{ backgroundColor: item.color }}
+                        style={{
+                          backgroundColor:
+                            studioPrefs.charts.palette === 'financial'
+                              ? item.color
+                              : designTokens.charts[idx % designTokens.charts.length],
+                        }}
                       />
-                      <span className="text-slate-800 dark:text-slate-200 truncate">{item.name}</span>
+                      <span className="gf-text truncate">{item.name}</span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-5 tabular-nums">
+                    <p className="text-[11px] gf-text-muted pl-5 tabular-nums">
                       Recebida: {formatCentsToBRL(item.paidAmountCents)} · Pendente:{' '}
                       {formatCentsToBRL(item.pendingAmountCents)}
                     </p>
                   </div>
-                  <span className="font-mono tabular-nums text-xs font-semibold text-[#16A34A] shrink-0">
+                  <span className="font-mono tabular-nums text-xs font-semibold gf-text-success shrink-0">
                     {item.percentage}% · {formatCentsToBRL(item.amountCents)}
                   </span>
                 </div>
@@ -344,7 +366,6 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* Silent helper check so Download icon import is used cleanly */}
       <div className="hidden" aria-hidden="true">
         <Download className="w-3 h-3" />
       </div>

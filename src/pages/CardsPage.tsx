@@ -398,20 +398,20 @@ export function CardsPage() {
     : 0;
 
   return (
-    <div className="space-y-6">
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="gf-stack-gap gf-page-enter">
+      <div className="gf-card gf-card-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-semibold gf-text">
             Cartões Fictícios de Controle
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs gf-text-muted mt-0.5">
             Preencha limite total, gasto mensal ou limite disponível e acompanhe automaticamente o impacto de cada parcelamento ativo.
           </p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white whitespace-nowrap shrink-0"
+          className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Novo Cartão
@@ -419,28 +419,28 @@ export function CardsPage() {
       </div>
 
       {cards.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gf-grid-gap">
+          <div className="gf-card gf-card-pad">
+            <p className="text-xs gf-text-muted">
               Fatura dos Cartões ({formatShortMonth(activeMonth)})
             </p>
-            <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+            <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text">
               {formatCentsToBRL(totalMonthCardSpendCents)}
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="gf-card gf-card-pad">
+            <p className="text-xs gf-text-muted">
               Parcelamentos Ativos ({totalActiveInstallmentCount})
             </p>
-            <p className="mt-1 text-xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+            <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text-warning">
               {formatCentsToBRL(totalActiveInstallmentsCents)}
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="gf-card gf-card-pad">
+            <p className="text-xs gf-text-muted">
               Limite Disponível Total (de {formatCentsToBRL(totalLimitAcrossCardsCents)})
             </p>
-            <p className="mt-1 text-xl font-bold font-mono tabular-nums text-[#16A34A] dark:text-emerald-400">
+            <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text-success">
               {formatCentsToBRL(totalAvailableAcrossCardsCents)}
             </p>
           </div>
@@ -448,24 +448,24 @@ export function CardsPage() {
       )}
 
       {cards.length === 0 ? (
-        <div className="p-12 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+        <div className="gf-card p-12 text-center space-y-3">
+          <p className="text-sm font-medium gf-text">
             Nenhum cartão cadastrado.
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Adicione um cartão fictício para controlar limite total, gasto mensal, limite disponível e parcelamentos ativos.
           </p>
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+            className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold"
           >
             <Plus className="w-3.5 h-3.5" />
             Cadastrar primeiro cartão
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gf-grid-gap">
           {cards.map((card) => {
             const breakdown =
               cardBreakdowns.get(card.id) ??
@@ -474,7 +474,7 @@ export function CardsPage() {
             return (
               <div
                 key={card.id}
-                className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4"
+                className="gf-card gf-card-pad flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
@@ -486,10 +486,10 @@ export function CardsPage() {
                         <CardIcon className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        <h3 className="text-sm font-semibold gf-text truncate">
                           {card.name}
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs gf-text-muted">
                           {card.brand} · Fecha dia {card.closingDay} · Vence dia {card.dueDay}
                           {activeProfileScope === 'all'
                             ? ` · ${profileMap.get(resolveEntityProfileId(card.profileId, profiles))?.name ?? 'Pessoal'}`
@@ -502,7 +502,7 @@ export function CardsPage() {
                         type="button"
                         onClick={() => openEdit(card)}
                         aria-label="Editar cartão"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="p-1.5 rounded-lg gf-text-muted hover:gf-text-primary hover:bg-[var(--gf-surface-secondary)] transition-colors"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -510,7 +510,7 @@ export function CardsPage() {
                         type="button"
                         onClick={() => setDeleting(card)}
                         aria-label="Excluir cartão"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#DC2626] hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:bg-[var(--gf-surface-secondary)] transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -519,57 +519,59 @@ export function CardsPage() {
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500 dark:text-slate-400">
+                      <span className="gf-text-muted">
                         Limite comprometido ({breakdown.usedPercent}%)
                       </span>
-                      <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-white">
+                      <span className="font-mono tabular-nums font-medium gf-text">
                         {formatCentsToBRL(breakdown.totalCommittedCents)}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 rounded-full gf-surface-secondary overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${
-                          breakdown.usedPercent >= 90
-                            ? 'bg-[#DC2626]'
-                            : breakdown.usedPercent >= 70
-                              ? 'bg-amber-500'
-                              : 'bg-[#2563EB]'
-                        }`}
-                        style={{ width: `${breakdown.usedPercent}%` }}
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${breakdown.usedPercent}%`,
+                          backgroundColor:
+                            breakdown.usedPercent >= 90
+                              ? 'var(--gf-danger)'
+                              : breakdown.usedPercent >= 70
+                                ? 'var(--gf-warning)'
+                                : 'var(--gf-primary)',
+                        }}
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                  <div className="grid grid-cols-2 gap-3 p-3 rounded-lg gf-surface-secondary border gf-border-base">
                     <div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] gf-text-muted">
                         Limite Total
                       </p>
-                      <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+                      <p className="text-sm font-bold font-mono tabular-nums gf-text mt-0.5">
                         {formatCentsToBRL(breakdown.limitCents)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] gf-text-muted">
                         Gasto Mensal ({formatShortMonth(activeMonth)})
                       </p>
-                      <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+                      <p className="text-sm font-bold font-mono tabular-nums gf-text mt-0.5">
                         {formatCentsToBRL(breakdown.monthlySpendCents)}
                       </p>
                       {breakdown.targetMonthInstallmentsCents > 0 && (
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        <p className="text-[10px] gf-text-muted tabular-nums">
                           + {formatCentsToBRL(breakdown.targetMonthInstallmentsCents)} parcela
                         </p>
                       )}
                     </div>
                     <div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] gf-text-muted">
                         Parcelamento Ativo
                       </p>
-                      <p className="text-sm font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+                      <p className="text-sm font-bold font-mono tabular-nums gf-text-warning mt-0.5">
                         {formatCentsToBRL(breakdown.activeInstallmentsCents)}
                       </p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[10px] gf-text-muted">
                         {breakdown.activeInstallmentGroups.length > 0
                           ? `${breakdown.activeInstallmentGroups.length} ${
                               breakdown.activeInstallmentGroups.length === 1
@@ -580,14 +582,14 @@ export function CardsPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] gf-text-muted">
                         Limite Disponível
                       </p>
                       <p
                         className={`text-sm font-bold font-mono tabular-nums mt-0.5 ${
                           breakdown.availableLimitCents > 0
-                            ? 'text-[#16A34A] dark:text-emerald-400'
-                            : 'text-[#DC2626]'
+                            ? 'gf-text-success'
+                            : 'gf-text-danger'
                         }`}
                       >
                         {formatCentsToBRL(breakdown.availableLimitCents)}
@@ -596,8 +598,8 @@ export function CardsPage() {
                   </div>
 
                   {breakdown.activeInstallmentGroups.length > 0 && (
-                    <div className="p-3 rounded-lg border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                    <div className="p-3 rounded-lg border gf-border-base gf-bg-warning-soft space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold gf-text-warning">
                         <Layers className="w-3.5 h-3.5 shrink-0" />
                         <span>Parcelamentos Ativos Identificados</span>
                       </div>
@@ -605,7 +607,7 @@ export function CardsPage() {
                         {breakdown.activeInstallmentGroups.slice(0, 3).map((g) => (
                           <li
                             key={g.groupId}
-                            className="flex items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-300"
+                            className="flex items-center justify-between gap-2 text-[11px] gf-text"
                           >
                             <span className="truncate">
                               {g.description} ({g.paidCount}/{g.totalInstallments})
@@ -617,7 +619,7 @@ export function CardsPage() {
                         ))}
                       </ul>
                       {breakdown.activeInstallmentGroups.length > 3 && (
-                        <p className="text-[10px] text-amber-700 dark:text-amber-400">
+                        <p className="text-[10px] gf-text-warning">
                           +{breakdown.activeInstallmentGroups.length - 3} parcelamento(s) ativo(s)
                         </p>
                       )}
@@ -628,7 +630,7 @@ export function CardsPage() {
                 <button
                   type="button"
                   onClick={() => openSpendModal(card)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 text-[#2563EB] dark:text-blue-400 hover:bg-[#2563EB]/10 dark:hover:bg-blue-500/15 transition-colors"
+                  className="gf-btn-secondary w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold gf-text-primary"
                 >
                   <Receipt className="w-3.5 h-3.5" />
                   Gastos e Limite do Cartão
@@ -648,13 +650,13 @@ export function CardsPage() {
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Perfil
             </label>
             <select
               value={profileId}
               onChange={(e) => setProfileId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -666,7 +668,7 @@ export function CardsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Apelido do Cartão
               </label>
               <input
@@ -676,11 +678,11 @@ export function CardsPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ex.: Cartão Roxo"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Bandeira / Rótulo
               </label>
               <input
@@ -690,7 +692,7 @@ export function CardsPage() {
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
                 placeholder="Ex.: Mastercard, Visa"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               />
             </div>
           </div>
@@ -699,7 +701,7 @@ export function CardsPage() {
             <div className="space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium gf-text-muted mb-1">
                     Limite Total (R$)
                   </label>
                   <input
@@ -708,11 +710,11 @@ export function CardsPage() {
                     inputMode="decimal"
                     value={limitText}
                     onChange={(e) => handleCreateLimitChange(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium gf-text-muted mb-1">
                     Gasto Mensal ({formatShortMonth(activeMonth)})
                   </label>
                   <input
@@ -721,11 +723,11 @@ export function CardsPage() {
                     value={initialSpendText}
                     onChange={(e) => handleCreateSpendChange(e.target.value)}
                     placeholder="0,00"
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium gf-text-muted mb-1">
                     Limite Disponível (R$)
                   </label>
                   <input
@@ -734,17 +736,17 @@ export function CardsPage() {
                     value={initialAvailableText}
                     onChange={(e) => handleCreateAvailableChange(e.target.value)}
                     placeholder="0,00"
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] gf-text-muted">
                 Os três campos se ajustam automaticamente entre si. Se houver gasto mensal, ele será lançado na fatura de {formatMonthLabel(activeMonth)}.
               </p>
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Limite Total (R$)
               </label>
               <input
@@ -753,14 +755,14 @@ export function CardsPage() {
                 inputMode="decimal"
                 value={limitText}
                 onChange={(e) => setLimitText(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
               />
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Dia Fechamento (1-28)
               </label>
               <input
@@ -770,11 +772,11 @@ export function CardsPage() {
                 required
                 value={closingDay}
                 onChange={(e) => setClosingDay(Math.max(1, Math.min(28, Number(e.target.value) || 1)))}
-                className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Dia Vencimento (1-28)
               </label>
               <input
@@ -784,13 +786,13 @@ export function CardsPage() {
                 required
                 value={dueDay}
                 onChange={(e) => setDueDay(Math.max(1, Math.min(28, Number(e.target.value) || 1)))}
-                className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
+            <label className="block text-xs font-medium gf-text-muted mb-2">
               Cor
             </label>
             <div className="flex gap-2">
@@ -799,8 +801,8 @@ export function CardsPage() {
                   key={c}
                   type="button"
                   onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-lg ${
-                    color === c ? 'ring-2 ring-offset-2 ring-[#2563EB]' : ''
+                  className={`w-7 h-7 rounded-lg transition-transform ${
+                    color === c ? 'ring-2 ring-offset-2 ring-[var(--gf-focus)] scale-105' : ''
                   }`}
                   style={{ backgroundColor: c }}
                   aria-label={`Cor ${c}`}
@@ -809,18 +811,18 @@ export function CardsPage() {
             </div>
           </div>
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary px-4 py-2 text-sm font-semibold"
             >
               {busy ? 'Salvando...' : 'Salvar Cartão'}
             </button>
@@ -837,12 +839,12 @@ export function CardsPage() {
       >
         <form onSubmit={(e) => void handleSaveSpend(e)} className="space-y-4">
           {spendError && (
-            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+            <div className="p-3 rounded-lg gf-bg-danger-soft border gf-border-base text-xs gf-text-danger">
               {spendError}
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+          <div className="gf-segmented grid grid-cols-2 gap-1 p-1">
             <button
               type="button"
               onClick={() => {
@@ -856,8 +858,8 @@ export function CardsPage() {
               }}
               className={`py-2 text-xs font-semibold rounded-md transition-colors ${
                 spendMode === 'set_total'
-                  ? 'bg-white dark:bg-slate-900 text-[#2563EB] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'gf-segmented-active gf-text-primary'
+                  : 'gf-text-muted'
               }`}
             >
               Definir gastos e limite
@@ -871,8 +873,8 @@ export function CardsPage() {
               }}
               className={`py-2 text-xs font-semibold rounded-md transition-colors ${
                 spendMode === 'add'
-                  ? 'bg-white dark:bg-slate-900 text-[#2563EB] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'gf-segmented-active gf-text-primary'
+                  : 'gf-text-muted'
               }`}
             >
               Adicionar gasto avulso
@@ -881,7 +883,7 @@ export function CardsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Mês da Fatura
               </label>
               <input
@@ -889,13 +891,13 @@ export function CardsPage() {
                 required
                 value={spendMonth}
                 onChange={(e) => handleSpendMonthChange(e.target.value)}
-                className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm tabular-nums"
               />
             </div>
 
             {spendMode === 'add' && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Valor a Adicionar (R$)
                 </label>
                 <input
@@ -905,7 +907,7 @@ export function CardsPage() {
                   value={spendAddAmountText}
                   onChange={(e) => setSpendAddAmountText(e.target.value)}
                   placeholder="0,00"
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
                 />
               </div>
             )}
@@ -914,7 +916,7 @@ export function CardsPage() {
           {spendMode === 'set_total' ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Limite Total (R$)
                 </label>
                 <input
@@ -924,11 +926,11 @@ export function CardsPage() {
                   value={spendLimitText}
                   onChange={(e) => handleSpendLimitChange(e.target.value)}
                   placeholder="0,00"
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Gasto Mensal (R$)
                 </label>
                 <input
@@ -938,11 +940,11 @@ export function CardsPage() {
                   value={spendMonthlyText}
                   onChange={(e) => handleSpendMonthlyChange(e.target.value)}
                   placeholder="0,00"
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium gf-text-muted mb-1">
                   Limite Disponível (R$)
                 </label>
                 <input
@@ -952,28 +954,28 @@ export function CardsPage() {
                   value={spendAvailableText}
                   onChange={(e) => handleSpendAvailableChange(e.target.value)}
                   placeholder="0,00"
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
                 />
               </div>
             </div>
           ) : (
             spendBreakdown && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-lg gf-surface-secondary border gf-border-base text-xs">
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400">Limite Total</span>
-                  <p className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white mt-0.5">
+                  <span className="gf-text-muted">Limite Total</span>
+                  <p className="font-mono tabular-nums font-semibold gf-text mt-0.5">
                     {formatCentsToBRL(spendBreakdown.limitCents)}
                   </p>
                 </div>
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400">Novo Gasto Mensal</span>
-                  <p className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white mt-0.5">
+                  <span className="gf-text-muted">Novo Gasto Mensal</span>
+                  <p className="font-mono tabular-nums font-semibold gf-text mt-0.5">
                     {formatCentsToBRL(previewAddMonthlyCents)}
                   </p>
                 </div>
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400">Novo Limite Disponível</span>
-                  <p className="font-mono tabular-nums font-semibold text-[#16A34A] dark:text-emerald-400 mt-0.5">
+                  <span className="gf-text-muted">Novo Limite Disponível</span>
+                  <p className="font-mono tabular-nums font-semibold gf-text-success mt-0.5">
                     {formatCentsToBRL(previewAddAvailableCents)}
                   </p>
                 </div>
@@ -982,23 +984,23 @@ export function CardsPage() {
           )}
 
           {spendBreakdown && (
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+            <div className="p-3.5 rounded-lg gf-surface-secondary border gf-border-base space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
-                  <Layers className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <div className="flex items-center gap-1.5 font-semibold gf-text">
+                  <Layers className="w-3.5 h-3.5 gf-text-warning" />
                   <span>Parcelamento Ativo Identificado</span>
                 </div>
-                <span className="font-mono tabular-nums font-bold text-amber-600 dark:text-amber-400">
+                <span className="font-mono tabular-nums font-bold gf-text-warning">
                   {formatCentsToBRL(spendBreakdown.activeInstallmentsCents)}
                 </span>
               </div>
 
               {spendBreakdown.activeInstallmentGroups.length > 0 ? (
-                <ul className="space-y-1.5 pt-1 border-t border-slate-200/80 dark:border-slate-700/80">
+                <ul className="space-y-1.5 pt-1 border-t gf-border-base">
                   {spendBreakdown.activeInstallmentGroups.map((g) => (
                     <li
                       key={g.groupId}
-                      className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300"
+                      className="flex items-center justify-between gap-2 gf-text"
                     >
                       <span className="truncate">
                         {g.description} ({g.paidCount}/{g.totalInstallments} pagas · {formatCentsToBRL(g.installmentCents)}/mês)
@@ -1010,30 +1012,30 @@ export function CardsPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-slate-500 dark:text-slate-400">
+                <p className="gf-text-muted">
                   Nenhum parcelamento ativo identificado neste cartão.
                 </p>
               )}
 
               {spendMode === 'set_total' && (
-                <div className="space-y-1 pt-2 border-t border-slate-200 dark:border-slate-700">
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                <div className="space-y-1 pt-2 border-t gf-border-base">
+                  <div className="flex items-center justify-between gf-text-muted">
                     <span>Compras avulsas já lançadas em {spendMonth}:</span>
-                    <span className="font-mono tabular-nums font-medium">
+                    <span className="font-mono tabular-nums font-medium gf-text">
                       {formatCentsToBRL(spendBreakdown.itemizedMonthlySpendCents)}
                     </span>
                   </div>
                   {spendBreakdown.otherMonthsNonInstallmentCents > 0 && (
-                    <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                    <div className="flex items-center justify-between gf-text-muted">
                       <span>Gastos à vista em aberto (outros meses):</span>
-                      <span className="font-mono tabular-nums font-medium">
+                      <span className="font-mono tabular-nums font-medium gf-text">
                         {formatCentsToBRL(spendBreakdown.otherMonthsNonInstallmentCents)}
                       </span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between text-slate-900 dark:text-white font-semibold pt-1">
+                  <div className="flex items-center justify-between gf-text font-semibold pt-1">
                     <span>Limite Disponível calculado:</span>
-                    <span className="font-mono tabular-nums text-[#16A34A] dark:text-emerald-400">
+                    <span className="font-mono tabular-nums gf-text-success">
                       {formatCentsToBRL(
                         Math.max(
                           0,
@@ -1045,7 +1047,7 @@ export function CardsPage() {
                       )}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] gf-text-muted">
                     Baseado em: Limite Total − Gasto Mensal − Parcelamento Ativo
                     {spendBreakdown.otherMonthsNonInstallmentCents > 0 ? ' − Outros meses' : ''}.
                   </p>
@@ -1056,7 +1058,7 @@ export function CardsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Descrição
               </label>
               <input
@@ -1065,17 +1067,17 @@ export function CardsPage() {
                 maxLength={120}
                 value={spendDescription}
                 onChange={(e) => setSpendDescription(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Categoria
               </label>
               <select
                 value={spendCategoryId}
                 onChange={(e) => setSpendCategoryId(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 {expenseCategories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -1086,18 +1088,18 @@ export function CardsPage() {
             </div>
           </div>
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setSpendCard(null)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary px-4 py-2 text-sm font-semibold"
             >
               {busy ? 'Salvando...' : 'Salvar Gastos e Limite'}
             </button>

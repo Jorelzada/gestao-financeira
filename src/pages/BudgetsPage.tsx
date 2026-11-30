@@ -108,13 +108,13 @@ export function BudgetsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="gf-stack-gap gf-page-enter">
+      <div className="gf-card gf-card-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Orçamentos de {formatMonthLabel(activeMonth)}
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums gf-text">
             {formatCentsToBRL(totalSpentBudgeted)} gastos de {formatCentsToBRL(totalBudgeted)} planejados
           </p>
         </div>
@@ -123,7 +123,7 @@ export function BudgetsPage() {
           type="button"
           onClick={openCreate}
           disabled={expenseCategories.length === 0}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white whitespace-nowrap shrink-0"
+          className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Definir Orçamento
@@ -131,24 +131,24 @@ export function BudgetsPage() {
       </div>
 
       {monthBudgets.length === 0 ? (
-        <div className="p-12 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+        <div className="gf-card p-12 text-center space-y-3">
+          <p className="text-sm font-medium gf-text">
             Nenhum orçamento definido para {formatMonthLabel(activeMonth)}.
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs gf-text-muted">
             Estabeleça tetos mensais por categoria para receber alertas visuais ao se aproximar do limite.
           </p>
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+            className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold"
           >
             <Plus className="w-3.5 h-3.5" />
             Criar primeiro orçamento
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gf-grid-gap">
           {monthBudgets.map((b) => {
             const cat = catMap.get(b.categoryId);
             const pid = resolveEntityProfileId(b.profileId, profiles);
@@ -164,29 +164,29 @@ export function BudgetsPage() {
                   : 'Dentro do orçamento';
             const statusColor =
               rawPct > 100
-                ? 'text-[#DC2626]'
+                ? 'gf-text-danger'
                 : rawPct >= 80
-                  ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-[#16A34A]';
+                  ? 'gf-text-warning'
+                  : 'gf-text-success';
 
             return (
               <div
                 key={b.id}
-                className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
+                className="gf-card gf-card-pad space-y-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0"
-                      style={{ backgroundColor: cat?.color ?? '#2563EB' }}
+                      style={{ backgroundColor: cat?.color ?? 'var(--gf-primary)' }}
                     >
                       <PiggyBank className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      <h3 className="text-sm font-semibold gf-text">
                         {cat?.name ?? 'Categoria'}
                         {activeProfileScope === 'all' && (
-                          <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                          <span className="text-xs font-normal gf-text-muted">
                             {' '}
                             · {profileMap.get(pid)?.name ?? 'Pessoal'}
                           </span>
@@ -202,7 +202,7 @@ export function BudgetsPage() {
                       type="button"
                       onClick={() => openEdit(b)}
                       aria-label="Editar orçamento"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="p-1.5 rounded-lg gf-text-muted hover:gf-text-primary hover:bg-[var(--gf-surface-secondary)] transition-colors"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -210,31 +210,33 @@ export function BudgetsPage() {
                       type="button"
                       onClick={() => setDeleting(b)}
                       aria-label="Excluir orçamento"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#DC2626] hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:bg-[var(--gf-surface-secondary)] transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="h-2 rounded-full gf-surface-secondary overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${
-                      rawPct > 100
-                        ? 'bg-[#DC2626]'
-                        : rawPct >= 80
-                          ? 'bg-amber-500'
-                          : 'bg-[#16A34A]'
-                    }`}
-                    style={{ width: `${barPct}%` }}
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${barPct}%`,
+                      backgroundColor:
+                        rawPct > 100
+                          ? 'var(--gf-danger)'
+                          : rawPct >= 80
+                            ? 'var(--gf-warning)'
+                            : 'var(--gf-success)',
+                    }}
                   />
                 </div>
 
                 <div className="flex items-center justify-between text-xs tabular-nums">
-                  <span className="text-slate-600 dark:text-slate-300 font-mono">
+                  <span className="gf-text font-mono">
                     Gasto: {formatCentsToBRL(spent)}
                   </span>
-                  <span className="text-slate-500 dark:text-slate-400 font-mono">
+                  <span className="gf-text-muted font-mono">
                     {remaining >= 0
                       ? `Disponível: ${formatCentsToBRL(remaining)}`
                       : `Excesso: ${formatCentsToBRL(Math.abs(remaining))}`}{' '}
@@ -255,14 +257,14 @@ export function BudgetsPage() {
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Perfil
             </label>
             <select
               value={profileId}
               onChange={(e) => setProfileId(e.target.value)}
               disabled={Boolean(editing)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-60"
+              className="gf-input w-full px-3 py-2 text-sm disabled:opacity-60"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -273,14 +275,14 @@ export function BudgetsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Categoria de Despesa
             </label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               disabled={Boolean(editing)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {expenseCategories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -291,7 +293,7 @@ export function BudgetsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Limite Mensal (R$)
             </label>
             <input
@@ -301,22 +303,22 @@ export function BudgetsPage() {
               value={limitText}
               onChange={(e) => setLimitText(e.target.value)}
               placeholder="0,00"
-              className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
             />
           </div>
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary px-4 py-2 text-sm font-semibold"
             >
               {busy ? 'Salvando...' : 'Salvar Orçamento'}
             </button>

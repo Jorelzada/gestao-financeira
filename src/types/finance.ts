@@ -1,4 +1,5 @@
 export type ThemeMode = 'light' | 'dark';
+export type AppearanceModePreference = 'light' | 'dark' | 'auto';
 
 export type ThemePresetId =
   | 'classic_blue'
@@ -9,6 +10,16 @@ export type ThemePresetId =
   | 'plum_studio'
   | 'custom';
 
+export type StudioThemeId =
+  | 'midnight'
+  | 'graphite'
+  | 'emerald'
+  | 'violet'
+  | 'ocean'
+  | 'paper'
+  | 'classic'
+  | 'high_contrast';
+
 export type FontPairingId =
   | 'jakarta'
   | 'dm_sans'
@@ -17,8 +28,33 @@ export type FontPairingId =
   | 'fraunces_jakarta';
 
 export type SurfaceStyle = 'default' | 'warm' | 'crisp' | 'slate';
+export type CardVisualStyle = 'classic' | 'soft' | 'flat' | 'elevated';
+export type BorderVisibility = 'hidden' | 'subtle' | 'standard' | 'strong';
+export type SurfaceTint = 'theme' | 'neutral' | 'warm' | 'slate' | 'pure';
+
 export type RadiusStyle = 'sharp' | 'rounded' | 'soft';
+export type StudioRadiusStyle = 'square' | 'soft' | 'rounded' | 'extra_rounded';
 export type DensityStyle = 'compact' | 'comfortable' | 'spacious';
+export type FontSizeScale = 'sm' | 'base' | 'lg' | 'xl';
+
+export type SidebarMode = 'expanded' | 'compact' | 'collapsed';
+export type NavLayoutMode = 'sidebar' | 'topbar';
+
+export type DashboardWidgetId =
+  | 'kpis'
+  | 'cashflow'
+  | 'category_breakdown'
+  | 'recent_transactions'
+  | 'accounts_summary'
+  | 'invoices_budgets';
+
+export type DashboardLayoutMode = 'complete' | 'minimal';
+
+export type ChartVisualStyle = 'classic' | 'minimal' | 'soft' | 'colorful';
+export type ChartPaletteId = 'financial' | 'theme' | 'vibrant' | 'monochrome';
+export type ChartBarRadiusStyle = 'sharp' | 'soft' | 'rounded';
+
+export type TableDensity = 'compact' | 'standard' | 'comfortable';
 
 export interface AppearanceSettings {
   presetId: ThemePresetId;
@@ -27,6 +63,51 @@ export interface AppearanceSettings {
   surfaceStyle: SurfaceStyle;
   radiusStyle: RadiusStyle;
   density: DensityStyle;
+}
+
+export interface StudioAppearancePreferences {
+  appearanceMode: AppearanceModePreference;
+  themeId: StudioThemeId;
+  accentColor: string;
+  useCustomAccent: boolean;
+  cardStyle: CardVisualStyle;
+  shadowIntensity: number; // 0..100
+  borderVisibility: BorderVisibility;
+  surfaceTint: SurfaceTint;
+  radiusStyle: StudioRadiusStyle;
+  fontPairing: FontPairingId;
+  fontSizeScale: FontSizeScale;
+  density: DensityStyle;
+  navigation: {
+    sidebarMode: SidebarMode;
+    showCollapsedLabels: boolean;
+    layoutMode: NavLayoutMode;
+  };
+  dashboard: {
+    layoutMode: DashboardLayoutMode;
+    widgetOrder: DashboardWidgetId[];
+    hiddenWidgets: DashboardWidgetId[];
+  };
+  charts: {
+    style: ChartVisualStyle;
+    palette: ChartPaletteId;
+    lineWidth: number; // 1.5..4
+    barRadius: ChartBarRadiusStyle;
+    showLegend: boolean;
+    showGrid: boolean;
+  };
+  tables: {
+    density: TableDensity;
+    showDividers: boolean;
+    hoverHighlight: boolean;
+    zebraStriping: boolean;
+  };
+  accessibility: {
+    highContrast: boolean;
+    enlargedText: boolean;
+    reduceMotion: boolean;
+    strongFocus: boolean;
+  };
 }
 
 export type ProfileKind = 'personal' | 'business' | 'custom';

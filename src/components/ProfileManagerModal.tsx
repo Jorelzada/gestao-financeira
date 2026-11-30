@@ -174,13 +174,13 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
     >
       <div className="space-y-6">
         {error && (
-          <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+          <div className="p-3 rounded-lg gf-bg-danger-soft border gf-border-base text-xs gf-text-danger">
             {error}
           </div>
         )}
 
         <div className="space-y-2.5">
-          <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <h3 className="text-xs font-semibold gf-text-muted">
             Perfis da Conta ({profiles.length})
           </h3>
 
@@ -195,11 +195,11 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                   <form
                     key={profile.id}
                     onSubmit={(e) => void handleSaveEdit(e)}
-                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-3"
+                    className="p-3.5 rounded-xl border gf-border-base gf-surface-secondary space-y-3"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        <label className="block text-[11px] font-medium gf-text-muted mb-1">
                           Nome do Perfil
                         </label>
                         <input
@@ -209,17 +209,17 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
                           placeholder="Ex.: Pessoal, Minha Empresa..."
-                          className="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                          className="gf-input w-full px-3 py-1.5 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        <label className="block text-[11px] font-medium gf-text-muted mb-1">
                           Natureza
                         </label>
                         <select
                           value={editKind}
                           onChange={(e) => setEditKind(e.target.value as ProfileKind)}
-                          className="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                          className="gf-input w-full px-3 py-1.5 text-sm"
                         >
                           <option value="personal">Pessoal</option>
                           <option value="business">Profissional</option>
@@ -238,7 +238,7 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                             aria-label={`Selecionar cor ${c}`}
                             className={`w-6 h-6 rounded-md transition-transform ${
                               editColor === c
-                                ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-105'
+                                ? 'ring-2 ring-offset-2 ring-current scale-105'
                                 : ''
                             }`}
                             style={{ backgroundColor: c }}
@@ -249,7 +249,7 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                          className="gf-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium"
                         >
                           <X className="w-3.5 h-3.5" />
                           Cancelar
@@ -257,7 +257,7 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                         <button
                           type="submit"
                           disabled={busy}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg gf-accent-btn"
+                          className="gf-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold"
                         >
                           <Check className="w-3.5 h-3.5" />
                           Salvar
@@ -271,7 +271,7 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
               return (
                 <div
                   key={profile.id}
-                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-xl border gf-border-base gf-surface flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
@@ -281,10 +281,10 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                       {renderKindIcon(profile.kind)}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      <p className="text-sm font-semibold gf-text truncate">
                         {profile.name}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs gf-text-muted">
                         {KIND_LABELS[profile.kind]} · {linked} {linked === 1 ? 'registro vinculado' : 'registros vinculados'}
                       </p>
                     </div>
@@ -294,7 +294,7 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                     <button
                       type="button"
                       onClick={() => startEdit(profile)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg gf-text-muted hover:gf-text hover:gf-surface-secondary"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       Renomear
@@ -311,7 +311,7 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                             : 'Excluir perfil'
                       }
                       aria-label={`Excluir perfil ${profile.name}`}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#DC2626] hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed"
+                      className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:gf-surface-secondary disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -320,21 +320,21 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
               );
             })}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] gf-text-muted">
             Para excluir um perfil que possui registros vinculados, edite ou exclua primeiro suas contas, cartões ou lançamentos.
           </p>
         </div>
 
         <form
           onSubmit={(e) => void handleCreate(e)}
-          className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3"
+          className="pt-4 border-t gf-border-base space-y-3"
         >
-          <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <h3 className="text-xs font-semibold gf-text">
             Criar Novo Perfil
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              <label className="block text-[11px] font-medium gf-text-muted mb-1">
                 Nome livre
               </label>
               <input
@@ -344,17 +344,17 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Ex.: Consultoria, Loja, Família..."
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              <label className="block text-[11px] font-medium gf-text-muted mb-1">
                 Tipo de controle
               </label>
               <select
                 value={newKind}
                 onChange={(e) => setNewKind(e.target.value as ProfileKind)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 <option value="personal">Pessoal</option>
                 <option value="business">Profissional</option>
@@ -373,7 +373,7 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
                   aria-label={`Cor ${c}`}
                   className={`w-6 h-6 rounded-md transition-transform ${
                     newColor === c
-                      ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-105'
+                      ? 'ring-2 ring-offset-2 ring-current scale-105'
                       : ''
                   }`}
                   style={{ backgroundColor: c }}
@@ -383,7 +383,7 @@ export function ProfileManagerModal({ open, onClose }: ProfileManagerModalProps)
             <button
               type="submit"
               disabled={busy || !newName.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg gf-accent-btn disabled:opacity-50 whitespace-nowrap"
+              className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Adicionar Perfil

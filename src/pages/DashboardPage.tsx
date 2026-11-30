@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -12,6 +13,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -34,6 +36,7 @@ import {
   formatShortMonth,
   getTransactionMonthKey,
 } from '../lib/financeMath';
+import type { DashboardWidgetId } from '../types/finance';
 
 interface DashboardPageProps {
   onNavigate: (section: NavSection) => void;
@@ -56,22 +59,21 @@ export function DashboardPage({
     budgets,
     debts,
     assets,
+    studioPrefs,
+    designTokens,
   } = useFinanceData();
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="gf-stack-gap">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gf-grid-gap">
           {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-28 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse"
-            />
+            <div key={i} className="h-28 gf-card gf-surface-secondary" />
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 h-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse" />
-          <div className="lg:col-span-4 h-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gf-grid-gap">
+          <div className="lg:col-span-8 h-80 gf-card gf-surface-secondary" />
+          <div className="lg:col-span-4 h-80 gf-card gf-surface-secondary" />
         </div>
       </div>
     );
@@ -115,315 +117,403 @@ export function DashboardPage({
     }
   }
 
-  return (
-    <div className="space-y-6">
-      {/* Primary KPI Row */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Saldo em Contas</span>
-            <Wallet className="w-4 h-4 text-[#2563EB]" />
-          </div>
-          <p className="mt-2 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-            {formatCentsToBRL(netWorth.accountsTotalCents)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {accounts.filter((a) => !a.archived).length} conta(s) ativa(s)
-          </p>
-        </div>
+  const isMinimal = studioPrefs.dashboard.layoutMode === 'minimal';
+  const hiddenSet = new Set(studioPrefs.dashboard.hiddenWidgets);
+  const visibleWidgets = studioPrefs.dashboard.widgetOrder.filter(
+    (id) => !hiddenSet.has(id)
+  );
 
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Receitas do Mês ({formatShortMonth(activeMonth)})</span>
-            <ArrowUpRight className="w-4 h-4 text-[#16A34A]" />
-          </div>
-          <p className="mt-2 text-2xl font-bold font-mono tabular-nums text-[#16A34A]">
-            {formatCentsToBRL(summary.incomeCents)}
-          </p>
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-xs tabular-nums">
-            <span className="text-[#16A34A] font-medium">
-              Recebida: {formatCentsToBRL(summary.paidIncomeCents)}
-            </span>
-            <span className="text-amber-600 dark:text-amber-400 font-medium">
-              Pendente: {formatCentsToBRL(summary.pendingIncomeCents)}
-            </span>
-          </div>
-        </div>
+  const chartRadius: [number, number, number, number] = [
+    designTokens.barRadiusPx,
+    designTokens.barRadiusPx,
+    0,
+    0,
+  ];
+  const barOpacity = studioPrefs.charts.style === 'soft' ? 0.85 : 1;
 
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Despesas do Mês ({formatShortMonth(activeMonth)})</span>
-            <ArrowDownRight className="w-4 h-4 text-[#DC2626]" />
-          </div>
-          <p className="mt-2 text-2xl font-bold font-mono tabular-nums text-[#DC2626]">
-            {formatCentsToBRL(summary.expenseCents)}
-          </p>
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-xs tabular-nums">
-            <span className="text-slate-500 dark:text-slate-400">
-              Pagas: {formatCentsToBRL(summary.paidExpenseCents)}
-            </span>
-            <span className="text-slate-500 dark:text-slate-400">
-              Resultado: {formatCentsToBRL(summary.netCents)}
-            </span>
-          </div>
-        </div>
+  const tooltipStyle: React.CSSProperties = {
+    backgroundColor: designTokens.surface,
+    borderColor: designTokens.border,
+    color: designTokens.foreground,
+    borderRadius: 'var(--gf-radius-control)',
+    fontSize: '12px',
+  };
 
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Patrimônio Líquido</span>
-            <TrendingUp className="w-4 h-4 text-[#2563EB]" />
-          </div>
-          <p
-            className={`mt-2 text-2xl font-bold font-mono tabular-nums ${
-              netWorth.netWorthCents >= 0
-                ? 'text-slate-900 dark:text-white'
-                : 'text-[#DC2626]'
-            }`}
+  const renderWidget = (widgetId: DashboardWidgetId): React.ReactNode => {
+    switch (widgetId) {
+      case 'kpis':
+        return (
+          <section
+            key="kpis"
+            className="lg:col-span-12 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gf-grid-gap"
           >
-            {formatCentsToBRL(netWorth.netWorthCents)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            Faturas em aberto: {formatCentsToBRL(netWorth.unpaidInvoicesCents)}
-          </p>
-        </div>
-      </section>
-
-      {/* Charts Row */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col">
-          <div className="flex items-center justify-between gap-4 mb-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Fluxo de Caixa (Últimos 6 Meses)
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Receitas vs. Despesas — transferências e pagamentos de fatura não são duplicados
+            <div className="gf-card gf-card-pad">
+              <div className="flex items-center justify-between text-xs gf-text-muted">
+                <span>Saldo em Contas</span>
+                <Wallet className="w-4 h-4 gf-text-primary" />
+              </div>
+              <p className="mt-2 text-2xl font-bold font-mono tabular-nums gf-text">
+                {formatCentsToBRL(netWorth.accountsTotalCents)}
               </p>
+              {!isMinimal && (
+                <p className="mt-1 text-xs gf-text-muted">
+                  {accounts.filter((a) => !a.archived).length} conta(s) ativa(s)
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('reports')}
-              className="text-xs font-medium text-[#2563EB] hover:underline whitespace-nowrap"
-            >
-              Ver relatórios
-            </button>
-          </div>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={cashflowSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" opacity={0.35} />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#64748B' }}
-                  tickFormatter={(v) => `R$ ${Number(v).toLocaleString('pt-BR')}`}
-                />
-                <Tooltip
-                  formatter={(value) =>
-                    new Intl.NumberFormat('pt-BR', {
-                      style: 'currency',
-                      currency: 'BRL',
-                    }).format(Number(value ?? 0))
-                  }
-                />
-                <Bar dataKey="receitas" name="Receitas" fill="#16A34A" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="despesas" name="Despesas" fill="#DC2626" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
 
-        <div className="lg:col-span-4 p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Despesas por Categoria
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {formatMonthLabel(activeMonth)}
+            <div className="gf-card gf-card-pad">
+              <div className="flex items-center justify-between text-xs gf-text-muted">
+                <span>Receitas do Mês ({formatShortMonth(activeMonth)})</span>
+                <ArrowUpRight className="w-4 h-4 gf-text-success" />
+              </div>
+              <p className="mt-2 text-2xl font-bold font-mono tabular-nums gf-text-success">
+                {formatCentsToBRL(summary.incomeCents)}
               </p>
+              {!isMinimal && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-xs tabular-nums">
+                  <span className="gf-text-success font-medium">
+                    Recebida: {formatCentsToBRL(summary.paidIncomeCents)}
+                  </span>
+                  <span className="gf-text-warning font-medium">
+                    Pendente: {formatCentsToBRL(summary.pendingIncomeCents)}
+                  </span>
+                </div>
+              )}
             </div>
-          </div>
 
-          {expenseBreakdown.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center py-8 space-y-3">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Nenhuma despesa registrada neste mês.
+            <div className="gf-card gf-card-pad">
+              <div className="flex items-center justify-between text-xs gf-text-muted">
+                <span>Despesas do Mês ({formatShortMonth(activeMonth)})</span>
+                <ArrowDownRight className="w-4 h-4 gf-text-danger" />
+              </div>
+              <p className="mt-2 text-2xl font-bold font-mono tabular-nums gf-text-danger">
+                {formatCentsToBRL(summary.expenseCents)}
               </p>
+              {!isMinimal && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-xs tabular-nums gf-text-muted">
+                  <span>Pagas: {formatCentsToBRL(summary.paidExpenseCents)}</span>
+                  <span>Resultado: {formatCentsToBRL(summary.netCents)}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="gf-card gf-card-pad">
+              <div className="flex items-center justify-between text-xs gf-text-muted">
+                <span>Patrimônio Líquido</span>
+                <TrendingUp className="w-4 h-4 gf-text-primary" />
+              </div>
+              <p
+                className={`mt-2 text-2xl font-bold font-mono tabular-nums ${
+                  netWorth.netWorthCents >= 0 ? 'gf-text' : 'gf-text-danger'
+                }`}
+              >
+                {formatCentsToBRL(netWorth.netWorthCents)}
+              </p>
+              {!isMinimal && (
+                <p className="mt-1 text-xs gf-text-muted tabular-nums">
+                  Faturas em aberto: {formatCentsToBRL(netWorth.unpaidInvoicesCents)}
+                </p>
+              )}
+            </div>
+          </section>
+        );
+
+      case 'cashflow':
+        return (
+          <div
+            key="cashflow"
+            className={`${
+              hiddenSet.has('category_breakdown') ? 'lg:col-span-12' : 'lg:col-span-8'
+            } gf-card gf-card-pad flex flex-col`}
+          >
+            <div className="flex items-center justify-between gap-4 mb-4">
+              <div>
+                <h2 className="text-sm font-semibold gf-text">
+                  Fluxo de Caixa (Últimos 6 Meses)
+                </h2>
+                {!isMinimal && (
+                  <p className="text-xs gf-text-muted">
+                    Receitas vs. Despesas — transferências e pagamentos de fatura não são duplicados
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
-                onClick={onNewTransaction}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] text-white hover:bg-blue-700"
+                onClick={() => onNavigate('reports')}
+                className="text-xs font-medium gf-text-primary hover:underline whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5" />
-                Registrar Lançamento
+                Ver relatórios
               </button>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="h-44 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={expenseBreakdown}
-                      dataKey="amountBRL"
-                      nameKey="name"
-                      innerRadius={45}
-                      outerRadius={72}
-                      paddingAngle={2}
-                    >
-                      {expenseBreakdown.map((entry) => (
-                        <Cell key={entry.categoryId} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value) =>
-                        new Intl.NumberFormat('pt-BR', {
-                          style: 'currency',
-                          currency: 'BRL',
-                        }).format(Number(value ?? 0))
-                      }
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={cashflowSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  {studioPrefs.charts.showGrid && (
+                    <CartesianGrid strokeDasharray="3 3" stroke={designTokens.gridColor} />
+                  )}
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 12, fill: designTokens.mutedForeground }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: designTokens.mutedForeground }}
+                    tickFormatter={(v) => `R$ ${Number(v).toLocaleString('pt-BR')}`}
+                  />
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    formatter={(value) =>
+                      new Intl.NumberFormat('pt-BR', {
+                        style: 'currency',
+                        currency: 'BRL',
+                      }).format(Number(value ?? 0))
+                    }
+                  />
+                  {studioPrefs.charts.showLegend && <Legend />}
+                  <Bar
+                    dataKey="receitas"
+                    name="Receitas"
+                    fill={designTokens.incomeColor}
+                    fillOpacity={barOpacity}
+                    radius={chartRadius}
+                  />
+                  <Bar
+                    dataKey="despesas"
+                    name="Despesas"
+                    fill={designTokens.expenseColor}
+                    fillOpacity={barOpacity}
+                    radius={chartRadius}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        );
+
+      case 'category_breakdown':
+        return (
+          <div
+            key="category_breakdown"
+            className={`${
+              hiddenSet.has('cashflow') ? 'lg:col-span-12' : 'lg:col-span-4'
+            } gf-card gf-card-pad flex flex-col`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-sm font-semibold gf-text">
+                  Despesas por Categoria
+                </h2>
+                {!isMinimal && (
+                  <p className="text-xs gf-text-muted">
+                    {formatMonthLabel(activeMonth)}
+                  </p>
+                )}
               </div>
-              <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
-                {expenseBreakdown.slice(0, 5).map((item) => (
-                  <div
-                    key={item.categoryId}
-                    className="flex items-center justify-between text-xs gap-2"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-sm shrink-0"
-                        style={{ backgroundColor: item.color }}
+            </div>
+
+            {expenseBreakdown.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-8 space-y-3">
+                <p className="text-sm gf-text-muted">
+                  Nenhuma despesa registrada neste mês.
+                </p>
+                <button
+                  type="button"
+                  onClick={onNewTransaction}
+                  className="gf-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Registrar Lançamento
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={expenseBreakdown}
+                        dataKey="amountBRL"
+                        nameKey="name"
+                        innerRadius={45}
+                        outerRadius={72}
+                        paddingAngle={2}
+                      >
+                        {expenseBreakdown.map((entry, idx) => (
+                          <Cell
+                            key={entry.categoryId}
+                            fill={
+                              studioPrefs.charts.palette === 'financial'
+                                ? entry.color
+                                : designTokens.charts[idx % designTokens.charts.length]
+                            }
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={tooltipStyle}
+                        formatter={(value) =>
+                          new Intl.NumberFormat('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          }).format(Number(value ?? 0))
+                        }
                       />
-                      <span className="text-slate-700 dark:text-slate-300 truncate">
-                        {item.name}
-                      </span>
-                    </div>
-                    <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100 shrink-0">
-                      {item.percentage}% · {formatCentsToBRL(item.amountCents)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Bottom Grid: Recent Transactions, Accounts, Invoices & Budgets */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Últimos Lançamentos do Mês
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('transactions')}
-              className="text-xs font-medium text-[#2563EB] hover:underline"
-            >
-              Ver todos
-            </button>
-          </div>
-
-          {monthTransactions.length === 0 ? (
-            <div className="py-10 text-center space-y-3">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Nenhum lançamento encontrado em {formatMonthLabel(activeMonth)}.
-              </p>
-              <button
-                type="button"
-                onClick={onNewTransaction}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] text-white hover:bg-blue-700"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Criar primeiro lançamento
-              </button>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 text-left">
-                    <th className="pb-2.5 font-medium">Data</th>
-                    <th className="pb-2.5 font-medium">Descrição</th>
-                    <th className="pb-2.5 font-medium">Categoria</th>
-                    <th className="pb-2.5 font-medium">Status</th>
-                    <th className="pb-2.5 font-medium text-right">Valor</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {monthTransactions.map((tx) => {
-                    const cat = catMap.get(tx.categoryId);
-                    const statusLabel =
-                      tx.status === 'paid'
-                        ? tx.type === 'income'
-                          ? 'Recebida'
-                          : 'Paga'
-                        : tx.type === 'income'
-                          ? 'A receber'
-                          : 'A pagar';
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+                  {expenseBreakdown.slice(0, 5).map((item, idx) => {
+                    const swatchColor =
+                      studioPrefs.charts.palette === 'financial'
+                        ? item.color
+                        : designTokens.charts[idx % designTokens.charts.length];
                     return (
-                      <tr key={tx.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="py-2.5 pr-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                          {formatDateBR(tx.date)}
-                        </td>
-                        <td className="py-2.5 pr-3 font-medium text-slate-900 dark:text-slate-100 truncate max-w-[180px]">
-                          {tx.description}
-                        </td>
-                        <td className="py-2.5 pr-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                          {cat?.name ?? 'Outros'}
-                        </td>
-                        <td
-                          className={`py-2.5 pr-3 text-xs font-medium whitespace-nowrap ${
-                            tx.status === 'paid'
-                              ? 'text-[#16A34A]'
-                              : 'text-amber-600 dark:text-amber-400'
-                          }`}
-                        >
-                          {statusLabel}
-                        </td>
-                        <td
-                          className={`py-2.5 text-right font-mono tabular-nums font-medium whitespace-nowrap ${
-                            tx.type === 'income' ? 'text-[#16A34A]' : 'text-[#DC2626]'
-                          }`}
-                        >
-                          {tx.type === 'income' ? '+' : '-'}
-                          {formatCentsToBRL(tx.amountCents)}
-                        </td>
-                      </tr>
+                      <div
+                        key={item.categoryId}
+                        className="flex items-center justify-between text-xs gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-sm shrink-0"
+                            style={{ backgroundColor: swatchColor }}
+                          />
+                          <span className="gf-text-muted truncate">{item.name}</span>
+                        </div>
+                        <span className="font-mono tabular-nums gf-text shrink-0">
+                          {item.percentage}% · {formatCentsToBRL(item.amountCents)}
+                        </span>
+                      </div>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
 
-        <div className="lg:col-span-5 space-y-6">
-          {/* Accounts Summary */}
-          <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+      case 'recent_transactions':
+        return (
+          <div
+            key="recent_transactions"
+            className={`${
+              hiddenSet.has('accounts_summary') ? 'lg:col-span-12' : 'lg:col-span-7'
+            } gf-card gf-card-pad`}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold gf-text">
+                Últimos Lançamentos do Mês
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate('transactions')}
+                className="text-xs font-medium gf-text-primary hover:underline"
+              >
+                Ver todos
+              </button>
+            </div>
+
+            {monthTransactions.length === 0 ? (
+              <div className="py-10 text-center space-y-3">
+                <p className="text-sm gf-text-muted">
+                  Nenhum lançamento encontrado em {formatMonthLabel(activeMonth)}.
+                </p>
+                <button
+                  type="button"
+                  onClick={onNewTransaction}
+                  className="gf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Criar primeiro lançamento
+                </button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="gf-table text-sm">
+                  <thead>
+                    <tr className="text-xs">
+                      <th className="px-2">Data</th>
+                      <th className="px-2">Descrição</th>
+                      {!isMinimal && <th className="px-2">Categoria</th>}
+                      <th className="px-2">Status</th>
+                      <th className="px-2 text-right">Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monthTransactions.map((tx) => {
+                      const cat = catMap.get(tx.categoryId);
+                      const statusLabel =
+                        tx.status === 'paid'
+                          ? tx.type === 'income'
+                            ? 'Recebida'
+                            : 'Paga'
+                          : tx.type === 'income'
+                            ? 'A receber'
+                            : 'A pagar';
+                      return (
+                        <tr key={tx.id}>
+                          <td className="px-2 text-xs gf-text-muted tabular-nums whitespace-nowrap">
+                            {formatDateBR(tx.date)}
+                          </td>
+                          <td className="px-2 font-medium gf-text truncate max-w-[180px]">
+                            {tx.description}
+                          </td>
+                          {!isMinimal && (
+                            <td className="px-2 text-xs gf-text-muted whitespace-nowrap">
+                              {cat?.name ?? 'Outros'}
+                            </td>
+                          )}
+                          <td
+                            className={`px-2 text-xs font-medium whitespace-nowrap ${
+                              tx.status === 'paid' ? 'gf-text-success' : 'gf-text-warning'
+                            }`}
+                          >
+                            {statusLabel}
+                          </td>
+                          <td
+                            className={`px-2 text-right font-mono tabular-nums font-medium whitespace-nowrap ${
+                              tx.type === 'income' ? 'gf-text-success' : 'gf-text-danger'
+                            }`}
+                          >
+                            {tx.type === 'income' ? '+' : '-'}
+                            {formatCentsToBRL(tx.amountCents)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+
+      case 'accounts_summary':
+        return (
+          <div
+            key="accounts_summary"
+            className={`${
+              hiddenSet.has('recent_transactions') ? 'lg:col-span-12' : 'lg:col-span-5'
+            } gf-card gf-card-pad`}
+          >
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Landmark className="w-4 h-4 text-[#2563EB]" />
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                <Landmark className="w-4 h-4 gf-text-primary" />
+                <h2 className="text-sm font-semibold gf-text">
                   Saldos por Conta
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('accounts')}
-                className="text-xs font-medium text-[#2563EB] hover:underline"
+                className="text-xs font-medium gf-text-primary hover:underline"
               >
                 Gerenciar
               </button>
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y gf-border-base">
               {accounts
                 .filter((a) => !a.archived)
-                .slice(0, 4)
+                .slice(0, 5)
                 .map((acc) => {
                   const bal = computeAccountBalanceCents(
                     acc,
@@ -437,18 +527,16 @@ export function DashboardPage({
                       className="py-2.5 flex items-center justify-between gap-2 text-sm"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
-                          {acc.name}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {acc.institution || 'Conta financeira'}
-                        </p>
+                        <p className="font-medium gf-text truncate">{acc.name}</p>
+                        {!isMinimal && (
+                          <p className="text-xs gf-text-muted truncate">
+                            {acc.institution || 'Conta financeira'}
+                          </p>
+                        )}
                       </div>
                       <span
                         className={`font-mono tabular-nums font-semibold whitespace-nowrap ${
-                          bal >= 0
-                            ? 'text-slate-900 dark:text-white'
-                            : 'text-[#DC2626]'
+                          bal >= 0 ? 'gf-text' : 'gf-text-danger'
                         }`}
                       >
                         {formatCentsToBRL(bal)}
@@ -458,85 +546,129 @@ export function DashboardPage({
                 })}
             </div>
           </div>
+        );
 
-          {/* Open Invoices & Budgets */}
-          <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      case 'invoices_budgets':
+        return (
+          <div
+            key="invoices_budgets"
+            className="lg:col-span-12 gf-card gf-card-pad space-y-4"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CardIcon className="w-4 h-4 text-[#2563EB]" />
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                <CardIcon className="w-4 h-4 gf-text-primary" />
+                <h2 className="text-sm font-semibold gf-text">
                   Faturas e Orçamentos
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('invoices')}
-                className="text-xs font-medium text-[#2563EB] hover:underline"
+                className="text-xs font-medium gf-text-primary hover:underline"
               >
                 Abrir faturas
               </button>
             </div>
 
             {openInvoices.length === 0 && monthBudgets.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs gf-text-muted">
                 Nenhuma fatura em aberto ou orçamento configurado para este mês.
               </p>
             ) : (
-              <div className="space-y-3">
-                {openInvoices.slice(0, 3).map((inv) => (
-                  <div
-                    key={inv.key}
-                    className="flex items-center justify-between text-xs gap-2"
-                  >
-                    <span className="text-slate-700 dark:text-slate-300 truncate">
-                      {inv.cardName} · {inv.invoiceMonth} (
-                      {inv.status === 'closed' ? 'Fechada' : 'Aberta'})
-                    </span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                      {formatCentsToBRL(inv.totalCents)}
-                    </span>
-                  </div>
-                ))}
+              <div className="grid grid-cols-1 md:grid-cols-2 gf-grid-gap">
+                <div className="space-y-2.5">
+                  {openInvoices.length === 0 ? (
+                    <p className="text-xs gf-text-muted">
+                      Nenhuma fatura pendente no momento.
+                    </p>
+                  ) : (
+                    openInvoices.slice(0, 4).map((inv) => (
+                      <div
+                        key={inv.key}
+                        className="flex items-center justify-between text-xs gap-2 p-2.5 rounded-lg gf-surface-secondary border gf-border-base"
+                      >
+                        <span className="gf-text truncate">
+                          {inv.cardName} · {inv.invoiceMonth} (
+                          {inv.status === 'closed' ? 'Fechada' : 'Aberta'})
+                        </span>
+                        <span className="font-mono tabular-nums font-semibold gf-text">
+                          {formatCentsToBRL(inv.totalCents)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
 
-                {monthBudgets.slice(0, 3).map((b) => {
-                  const cat = catMap.get(b.categoryId);
-                  const spent = spentByCategory.get(b.categoryId) ?? 0;
-                  const pct = Math.min(100, Math.round((spent / b.limitCents) * 100));
-                  const exceeded = spent > b.limitCents;
-                  return (
-                    <div key={b.id} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-700 dark:text-slate-300">
-                          Orçamento: {cat?.name ?? 'Categoria'}
-                        </span>
-                        <span
-                          className={`font-mono tabular-nums ${
-                            exceeded ? 'text-[#DC2626] font-semibold' : 'text-slate-500 dark:text-slate-400'
-                          }`}
-                        >
-                          {formatCentsToBRL(spent)} / {formatCentsToBRL(b.limitCents)}
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            exceeded
-                              ? 'bg-[#DC2626]'
-                              : pct >= 80
-                                ? 'bg-amber-500'
-                                : 'bg-[#16A34A]'
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                <div className="space-y-3">
+                  {monthBudgets.length === 0 ? (
+                    <p className="text-xs gf-text-muted">
+                      Nenhum orçamento definido para {formatMonthLabel(activeMonth)}.
+                    </p>
+                  ) : (
+                    monthBudgets.slice(0, 4).map((b) => {
+                      const cat = catMap.get(b.categoryId);
+                      const spent = spentByCategory.get(b.categoryId) ?? 0;
+                      const pct = Math.min(100, Math.round((spent / b.limitCents) * 100));
+                      const exceeded = spent > b.limitCents;
+                      return (
+                        <div key={b.id} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="gf-text">
+                              Orçamento: {cat?.name ?? 'Categoria'}
+                            </span>
+                            <span
+                              className={`font-mono tabular-nums ${
+                                exceeded ? 'gf-text-danger font-semibold' : 'gf-text-muted'
+                              }`}
+                            >
+                              {formatCentsToBRL(spent)} / {formatCentsToBRL(b.limitCents)}
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full gf-surface-secondary overflow-hidden">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: exceeded
+                                  ? designTokens.danger
+                                  : pct >= 80
+                                    ? designTokens.warning
+                                    : designTokens.success,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
           </div>
+        );
+    }
+  };
+
+  return (
+    <div className="gf-page-enter">
+      {visibleWidgets.length === 0 ? (
+        <div className="gf-card gf-card-pad text-center py-12 space-y-3">
+          <p className="text-sm gf-text-muted">
+            Todos os blocos do dashboard estão ocultos nas suas preferências.
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('personalization')}
+            className="gf-btn-primary px-4 py-2 text-xs font-semibold"
+          >
+            Configurar blocos em Personalizar aparência
+          </button>
         </div>
-      </section>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gf-grid-gap">
+          {visibleWidgets.map((wid) => renderWidget(wid))}
+        </div>
+      )}
     </div>
   );
 }

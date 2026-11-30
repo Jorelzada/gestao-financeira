@@ -46,34 +46,34 @@ function EmailVerificationGate() {
   } = useAuth();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] dark:bg-[#0B1120] p-6">
-      <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 space-y-5">
+    <div className="min-h-screen flex items-center justify-center gf-canvas p-6">
+      <div className="max-w-md w-full gf-card p-6 sm:p-8 space-y-5">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg gf-bg-primary-soft gf-text-primary flex items-center justify-center shrink-0">
             <MailCheck className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
+            <h1 className="text-lg font-semibold gf-text">
               Confirme seu e-mail
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs gf-text-muted">
               {user?.email}
             </p>
           </div>
         </div>
 
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="text-sm gf-text-muted leading-relaxed">
           Para proteger seus dados financeiros no Cloud Firestore, clique no link de verificação enviado para o seu e-mail e depois clique em confirmar abaixo.
         </p>
 
         {authError && (
-          <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+          <div className="p-3 rounded-lg gf-bg-danger-soft border gf-border-base text-xs gf-text-danger">
             {authError}
           </div>
         )}
 
         {authNotice && (
-          <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
+          <div className="p-3 rounded-lg gf-bg-success-soft border gf-border-base text-xs gf-text-success">
             {authNotice}
           </div>
         )}
@@ -83,7 +83,7 @@ function EmailVerificationGate() {
             type="button"
             disabled={authBusy}
             onClick={() => void refreshVerificationStatus()}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white disabled:opacity-60"
+            className="gf-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold disabled:opacity-60"
           >
             <RefreshCw className="w-4 h-4" />
             {authBusy ? 'Verificando...' : 'Já verifiquei meu e-mail'}
@@ -93,7 +93,7 @@ function EmailVerificationGate() {
             type="button"
             disabled={authBusy}
             onClick={() => void resendVerificationEmail()}
-            className="w-full px-4 py-2.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60"
+            className="gf-btn-secondary w-full px-4 py-2.5 text-xs font-semibold disabled:opacity-60"
           >
             Reenviar e-mail de verificação
           </button>
@@ -102,7 +102,7 @@ function EmailVerificationGate() {
             type="button"
             disabled={authBusy}
             onClick={() => void logout()}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-slate-500 hover:text-[#DC2626]"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium gf-text-muted hover:gf-text-danger"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sair e escolher outro método
@@ -207,29 +207,26 @@ const SEVERITY_CONFIG: Record<
 > = {
   info: {
     label: 'Informação',
-    containerClass:
-      'bg-blue-50 dark:bg-blue-950/35 border-blue-200 dark:border-blue-900/70',
-    iconClass: 'text-[#2563EB] dark:text-blue-400',
-    titleClass: 'text-slate-900 dark:text-blue-100',
-    bodyClass: 'text-slate-600 dark:text-blue-200/80',
+    containerClass: 'gf-bg-primary-soft gf-border-base',
+    iconClass: 'gf-text-primary',
+    titleClass: 'gf-text',
+    bodyClass: 'gf-text-muted',
     Icon: Info,
   },
   warning: {
     label: 'Alerta',
-    containerClass:
-      'bg-amber-50 dark:bg-amber-950/35 border-amber-200 dark:border-amber-900/70',
-    iconClass: 'text-amber-600 dark:text-amber-400',
-    titleClass: 'text-slate-900 dark:text-amber-100',
-    bodyClass: 'text-slate-700 dark:text-amber-200/80',
+    containerClass: 'gf-bg-warning-soft gf-border-base',
+    iconClass: 'gf-text-warning',
+    titleClass: 'gf-text',
+    bodyClass: 'gf-text-muted',
     Icon: AlertTriangle,
   },
   critical: {
     label: 'Erro Crítico',
-    containerClass:
-      'bg-red-50 dark:bg-red-950/35 border-red-200 dark:border-red-900/70',
-    iconClass: 'text-[#DC2626] dark:text-red-400',
-    titleClass: 'text-slate-900 dark:text-red-100',
-    bodyClass: 'text-slate-700 dark:text-red-200/80',
+    containerClass: 'gf-bg-danger-soft gf-border-base',
+    iconClass: 'gf-text-danger',
+    titleClass: 'gf-text',
+    bodyClass: 'gf-text-muted',
     Icon: AlertOctagon,
   },
 };
@@ -257,7 +254,7 @@ function NotificationAlert({
             <span className={`font-semibold ${config.iconClass}`}>
               {config.label}
             </span>
-            <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+            <span className="gf-text-muted" aria-hidden="true">
               ·
             </span>
             <h2 className={`text-sm font-semibold ${config.titleClass}`}>
@@ -268,7 +265,7 @@ function NotificationAlert({
             {parsed.message}
           </p>
           {parsed.context && (
-            <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-mono gf-text-muted">
               {parsed.context}
             </p>
           )}
@@ -280,7 +277,7 @@ function NotificationAlert({
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+            className="gf-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap"
           >
             <RotateCw className="w-3.5 h-3.5" />
             Recarregar
@@ -290,7 +287,7 @@ function NotificationAlert({
           type="button"
           onClick={onDismiss}
           aria-label="Dispensar notificação"
-          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800 transition-colors"
+          className="p-1.5 rounded-lg gf-text-muted hover:gf-text hover:gf-surface transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -307,8 +304,8 @@ function AuthenticatedWorkspace() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] dark:bg-[#0B1120]">
-        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
+      <div className="min-h-screen flex items-center justify-center gf-canvas">
+        <div className="text-sm font-medium gf-text-muted">
           Carregando Gestão Financeira...
         </div>
       </div>

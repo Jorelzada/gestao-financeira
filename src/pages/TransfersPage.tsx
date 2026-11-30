@@ -134,13 +134,13 @@ export function TransfersPage() {
   const sortedTransfers = [...transfers].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <div className="space-y-6">
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="gf-stack-gap gf-page-enter">
+      <div className="gf-card gf-card-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-semibold gf-text">
             Movimentações entre Contas Próprias
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs gf-text-muted mt-0.5">
             Transferências ajustam os saldos das contas envolvidas sem contar como receita ou despesa.
           </p>
         </div>
@@ -148,7 +148,7 @@ export function TransfersPage() {
           type="button"
           onClick={openCreate}
           disabled={activeAccounts.length < 2}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold disabled:opacity-50 whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Nova Transferência
@@ -156,67 +156,64 @@ export function TransfersPage() {
       </div>
 
       {activeAccounts.length < 2 && (
-        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200">
+        <div className="p-4 rounded-xl gf-bg-warning-soft border gf-border-base text-xs gf-text-warning">
           Cadastre pelo menos 2 contas financeiras ativas para realizar transferências entre elas.
         </div>
       )}
 
-      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <div className="gf-card overflow-hidden">
         {sortedTransfers.length === 0 ? (
           <div className="p-12 text-center space-y-2">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            <p className="text-sm font-medium gf-text">
               Nenhuma transferência registrada ainda.
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs gf-text-muted">
               Use transferências para mover recursos entre sua conta corrente, poupança ou carteira.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="gf-table text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400 text-left">
-                  <th className="px-4 py-3 font-medium">Data</th>
-                  <th className="px-4 py-3 font-medium">Descrição</th>
-                  <th className="px-4 py-3 font-medium">Fluxo</th>
-                  <th className="px-4 py-3 font-medium text-right">Valor</th>
-                  <th className="px-4 py-3 font-medium text-right">Ações</th>
+                <tr className="text-xs">
+                  <th className="px-4">Data</th>
+                  <th className="px-4">Descrição</th>
+                  <th className="px-4">Fluxo</th>
+                  <th className="px-4 text-right">Valor</th>
+                  <th className="px-4 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody>
                 {sortedTransfers.map((tr) => (
-                  <tr
-                    key={tr.id}
-                    className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                  >
-                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                  <tr key={tr.id}>
+                    <td className="px-4 text-xs gf-text-muted tabular-nums whitespace-nowrap">
                       {formatDateBR(tr.date)}
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
+                    <td className="px-4 font-medium gf-text">
                       {tr.description}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="px-4 text-xs gf-text-muted whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5">
                         {accMap.get(tr.fromAccountId)?.name ?? 'Origem'}
-                        <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                        <ArrowRight className="w-3.5 h-3.5 gf-text-muted" />
                         {accMap.get(tr.toAccountId)?.name ?? 'Destino'}
                         {activeProfileScope === 'all' && (
-                          <span className="text-slate-400 dark:text-slate-500">
+                          <span className="gf-text-muted opacity-80">
                             · {profileMap.get(resolveEntityProfileId(tr.profileId, profiles))?.name ?? 'Pessoal'}
                           </span>
                         )}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                    <td className="px-4 text-right font-mono tabular-nums font-semibold gf-text whitespace-nowrap">
                       {formatCentsToBRL(tr.amountCents)}
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <td className="px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEdit(tr)}
                           aria-label="Editar transferência"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-[#2563EB] hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="p-1.5 rounded-lg gf-text-muted hover:gf-text-primary hover:gf-surface-secondary"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -224,7 +221,7 @@ export function TransfersPage() {
                           type="button"
                           onClick={() => setDeleting(tr)}
                           aria-label="Excluir transferência"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-[#DC2626] hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:gf-surface-secondary"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -245,19 +242,19 @@ export function TransfersPage() {
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+            <div className="p-3 rounded-lg gf-bg-danger-soft border gf-border-base text-xs gf-text-danger">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Perfil de Registro
             </label>
             <select
               value={profileId}
               onChange={(e) => setProfileId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -269,13 +266,13 @@ export function TransfersPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Conta de Origem
               </label>
               <select
                 value={fromAccountId}
                 onChange={(e) => setFromAccountId(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 {allActiveAccounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
@@ -285,13 +282,13 @@ export function TransfersPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Conta de Destino
               </label>
               <select
                 value={toAccountId}
                 onChange={(e) => setToAccountId(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 {allActiveAccounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
@@ -304,7 +301,7 @@ export function TransfersPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Valor (R$)
               </label>
               <input
@@ -314,11 +311,11 @@ export function TransfersPage() {
                 value={amountText}
                 onChange={(e) => setAmountText(e.target.value)}
                 placeholder="0,00"
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Data
               </label>
               <input
@@ -326,13 +323,13 @@ export function TransfersPage() {
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Descrição
             </label>
             <input
@@ -340,22 +337,22 @@ export function TransfersPage() {
               maxLength={120}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             />
           </div>
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary px-4 py-2 text-sm font-semibold"
             >
               {busy ? 'Salvando...' : 'Confirmar Transferência'}
             </button>

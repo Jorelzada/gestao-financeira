@@ -564,19 +564,19 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
   const showQuickStart = selectedCategory === 'all' || selectedCategory === 'start';
 
   return (
-    <div className="space-y-6">
+    <div className="gf-stack-gap gf-page-enter">
       {/* Hero / Search Header */}
-      <section className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
+      <section className="gf-card gf-card-pad space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#2563EB] dark:text-blue-400">
+            <div className="flex items-center gap-2 text-xs font-semibold gf-text-primary">
               <BookOpen className="w-4 h-4 shrink-0" />
               <span>Central de Aprendizado Gestão Financeira</span>
             </div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-xl font-bold gf-text tracking-tight">
               Como usar o site passo a passo e tudo que você pode fazer
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-sm gf-text-muted leading-relaxed">
               Consulte o roteiro inicial recomendado, explore cada módulo do menu lateral com
               instruções práticas e acesse qualquer tela diretamente pelos atalhos abaixo.
             </p>
@@ -587,21 +587,21 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
               Buscar funcionalidade ou dúvida
             </label>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 gf-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="guide-search"
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar módulo, botão ou dúvida..."
-                className="w-full pl-9 pr-9 py-2.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                className="gf-input w-full pl-9 pr-9 py-2.5 text-sm"
               />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => setSearchTerm('')}
                   aria-label="Limpar busca"
-                  className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 absolute right-2 top-1/2 -translate-y-1/2"
+                  className="p-1 rounded gf-text-muted hover:gf-text absolute right-2 top-1/2 -translate-y-1/2"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -611,7 +611,7 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
         </div>
 
         {/* Category Filter Tabs */}
-        <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap gap-2 pt-3 border-t gf-border-base">
           {FILTER_TABS.map((tab) => {
             const active = selectedCategory === tab.id;
             return (
@@ -621,8 +621,8 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
                 onClick={() => setSelectedCategory(tab.id)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
                   active
-                    ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB] dark:bg-blue-500/15 dark:text-blue-400'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    ? 'gf-accent-border gf-accent-soft-active'
+                    : 'gf-border-base gf-text-muted hover:gf-text'
                 }`}
               >
                 {tab.label}
@@ -634,34 +634,34 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
 
       {/* Recommended Onboarding Order */}
       {showQuickStart && !searchTerm.trim() && (
-        <section className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <section className="gf-card gf-card-pad space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold gf-text">
                 Roteiro Inicial — Ordem Recomendada de Uso
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs gf-text-muted mt-0.5">
                 Siga estes 4 passos na primeira vez para deixar seu painel pronto em poucos minutos.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gf-grid-gap">
             {QUICK_START_STEPS.map((item) => (
               <div
                 key={item.step}
-                className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-4"
+                className="p-4 rounded-xl gf-surface-secondary border gf-border-base flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold font-mono text-[#2563EB] dark:text-blue-400 tabular-nums">
+                    <span className="text-xs font-bold font-mono gf-text-primary tabular-nums">
                       PASSO {item.step}
                     </span>
                   </div>
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <h4 className="text-sm font-semibold gf-text">
                     {item.title}
                   </h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs gf-text-muted leading-relaxed">
                     {item.description}
                   </p>
                 </div>
@@ -675,7 +675,7 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
                       onNavigate(item.section);
                     }
                   }}
-                  className="inline-flex items-center justify-between gap-2 w-full px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#2563EB] hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors"
+                  className="gf-btn-secondary inline-flex items-center justify-between gap-2 w-full px-3 py-2 text-xs font-semibold hover:gf-accent-border hover:gf-text-primary"
                 >
                   <span>{item.actionLabel}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -688,45 +688,45 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
 
       {/* Persistent Top Controls Explanation */}
       {!searchTerm.trim() && selectedCategory === 'all' && (
-        <section className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <section className="gf-card gf-card-pad space-y-4">
           <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h3 className="text-base font-semibold gf-text">
               Controles Sempre Disponíveis no Topo
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs gf-text-muted mt-0.5">
               Independentemente da aba aberta, o cabeçalho superior oferece três atalhos fixos.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <Calendar className="w-4 h-4 text-[#2563EB]" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gf-grid-gap">
+            <div className="p-4 rounded-xl border gf-border-base gf-surface-secondary space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold gf-text">
+                <Calendar className="w-4 h-4 gf-text-primary" />
                 <span>Seletor de Mês (&lt; Mês &gt;)</span>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs gf-text-muted leading-relaxed">
                 Define o mês exibido em Dashboard, Lançamentos, Transferências, Faturas,
                 Recorrências e Orçamentos. Você pode voltar meses antigos ou planejar meses futuros.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <Moon className="w-4 h-4 text-[#2563EB]" />
+            <div className="p-4 rounded-xl border gf-border-base gf-surface-secondary space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold gf-text">
+                <Moon className="w-4 h-4 gf-text-primary" />
                 <span>Tema Claro e Escuro</span>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs gf-text-muted leading-relaxed">
                 O botão com ícone de lua/sol alterna instantaneamente entre o tema claro e o modo
                 escuro confortável, salvando sua preferência na conta.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <Plus className="w-4 h-4 text-[#2563EB]" />
+            <div className="p-4 rounded-xl border gf-border-base gf-surface-secondary space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold gf-text">
+                <Plus className="w-4 h-4 gf-text-primary" />
                 <span>Botão + Novo Lançamento</span>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs gf-text-muted leading-relaxed">
                 Abre o formulário rápido de receita ou despesa de qualquer lugar do site, sem
                 precisar sair da página atual.
               </p>
@@ -739,18 +739,18 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h3 className="text-base font-semibold gf-text">
               Guia Módulo por Módulo ({filteredModules.length})
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs gf-text-muted mt-0.5">
               Passo a passo detalhado e lista completa de ações disponíveis em cada área do Gestão Financeira.
             </p>
           </div>
         </div>
 
         {filteredModules.length === 0 ? (
-          <div className="p-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+          <div className="gf-card p-10 text-center space-y-3">
+            <p className="text-sm font-medium gf-text">
               Nenhuma funcionalidade encontrada para "{searchTerm}".
             </p>
             <button
@@ -759,7 +759,7 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
                 setSearchTerm('');
                 setSelectedCategory('all');
               }}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white transition-colors"
+              className="gf-btn-primary px-4 py-2 text-xs font-semibold"
             >
               Limpar filtros
             </button>
@@ -771,21 +771,21 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
               return (
                 <article
                   key={mod.id}
-                  className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5"
+                  className="gf-card gf-card-pad space-y-5"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                     <div className="flex items-start gap-3.5 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-[#2563EB]/10 dark:bg-blue-500/15 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-lg gf-bg-primary-soft gf-text-primary flex items-center justify-center shrink-0">
                         <Icon className="w-5 h-5" />
                       </div>
                       <div className="space-y-1 min-w-0">
-                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        <p className="text-xs font-medium gf-text-muted">
                           {mod.categoryLabel}
                         </p>
-                        <h4 className="text-base font-semibold text-slate-900 dark:text-white">
+                        <h4 className="text-base font-semibold gf-text">
                           {mod.title}
                         </h4>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        <p className="text-sm gf-text-muted leading-relaxed">
                           {mod.summary}
                         </p>
                       </div>
@@ -796,7 +796,7 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
                         <button
                           type="button"
                           onClick={onNewTransaction}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                          className="gf-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Testar Novo Lançamento</span>
@@ -805,7 +805,7 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
                       <button
                         type="button"
                         onClick={() => onNavigate(mod.section)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white transition-colors"
+                        className="gf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
                       >
                         <span>{mod.actionLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -813,19 +813,19 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t gf-border-base">
                     {/* Step-by-step instructions */}
                     <div className="space-y-2.5">
-                      <h5 className="text-xs font-semibold tracking-wider text-slate-500 dark:text-slate-400 uppercase">
+                      <h5 className="text-xs font-semibold tracking-wider gf-text-muted uppercase">
                         Como usar passo a passo
                       </h5>
                       <ol className="space-y-2">
                         {mod.steps.map((stepText, idx) => (
                           <li
                             key={stepText}
-                            className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed"
+                            className="flex items-start gap-2.5 text-sm gf-text leading-relaxed"
                           >
-                            <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                            <span className="w-5 h-5 rounded-md gf-surface-secondary gf-text text-xs font-bold font-mono flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                               {idx + 1}
                             </span>
                             <span>{stepText}</span>
@@ -836,16 +836,16 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
 
                     {/* Capabilities checklist */}
                     <div className="space-y-2.5">
-                      <h5 className="text-xs font-semibold tracking-wider text-slate-500 dark:text-slate-400 uppercase">
+                      <h5 className="text-xs font-semibold tracking-wider gf-text-muted uppercase">
                         Tudo que você consegue fazer
                       </h5>
                       <ul className="space-y-2">
                         {mod.capabilities.map((cap) => (
                           <li
                             key={cap}
-                            className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300 leading-relaxed"
+                            className="flex items-start gap-2 text-sm gf-text leading-relaxed"
                           >
-                            <CheckCircle2 className="w-4 h-4 text-[#16A34A] dark:text-emerald-400 shrink-0 mt-1" />
+                            <CheckCircle2 className="w-4 h-4 gf-text-success shrink-0 mt-1" />
                             <span>{cap}</span>
                           </li>
                         ))}
@@ -860,29 +860,29 @@ export function GuidePage({ onNavigate, onNewTransaction }: GuidePageProps) {
       </section>
 
       {/* Financial Rules & Privacy */}
-      <section className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      <section className="gf-card gf-card-pad space-y-4">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-[#16A34A]" />
+          <ShieldCheck className="w-5 h-5 gf-text-success" />
           <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h3 className="text-base font-semibold gf-text">
               Regras Financeiras e Privacidade do Sistema
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs gf-text-muted">
               Entenda como o Gestão Financeira calcula seus saldos, faturas e protege suas informações.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gf-grid-gap">
           {GOLDEN_RULES.map((rule) => (
             <div
               key={rule.title}
-              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-1.5"
+              className="p-4 rounded-xl gf-surface-secondary border gf-border-base space-y-1.5"
             >
-              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <h4 className="text-sm font-semibold gf-text">
                 {rule.title}
               </h4>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs gf-text-muted leading-relaxed">
                 {rule.description}
               </p>
             </div>

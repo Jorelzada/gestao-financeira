@@ -55,6 +55,7 @@ export function NetWorthPage() {
     profiles,
     activeProfileScope,
     defaultWriteProfileId,
+    designTokens,
   } = useFinanceData();
 
   const profileMap = new Map(profiles.map((p) => [p.id, p]));
@@ -81,13 +82,22 @@ export function NetWorthPage() {
     cards
   );
 
+  const chartColorMap: Record<AssetCategory, string> = {
+    fixed_income: designTokens.charts[0] ?? ASSET_CATEGORY_COLORS.fixed_income,
+    equities: designTokens.charts[4] ?? ASSET_CATEGORY_COLORS.equities,
+    real_estate: designTokens.charts[1] ?? ASSET_CATEGORY_COLORS.real_estate,
+    vehicle: designTokens.charts[5] ?? ASSET_CATEGORY_COLORS.vehicle,
+    reserve: designTokens.charts[3] ?? ASSET_CATEGORY_COLORS.reserve,
+    other: designTokens.mutedForeground,
+  };
+
   const allocationData = (() => {
     const map = new Map<string, { name: string; value: number; color: string }>();
     if (netWorth.accountsTotalCents > 0) {
       map.set('accounts', {
         name: 'Saldo em Contas',
         value: netWorth.accountsTotalCents / 100,
-        color: '#0F172A',
+        color: designTokens.primary,
       });
     }
     for (const a of assets) {
@@ -96,7 +106,7 @@ export function NetWorthPage() {
       map.set(a.category, {
         name: ASSET_CATEGORY_LABELS[a.category],
         value: (prev?.value ?? 0) + a.valueCents / 100,
-        color: ASSET_CATEGORY_COLORS[a.category],
+        color: chartColorMap[a.category],
       });
     }
     return Array.from(map.values());
@@ -167,53 +177,53 @@ export function NetWorthPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="gf-stack-gap gf-page-enter">
       {/* Consolidated Net Worth KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Ativos Brutos</p>
-          <p className="mt-2 text-2xl font-bold font-mono tabular-nums text-[#16A34A]">
+      <div className="grid grid-cols-1 md:grid-cols-3 gf-grid-gap">
+        <div className="gf-card gf-card-pad">
+          <p className="text-xs gf-text-muted">Ativos Brutos</p>
+          <p className="mt-2 text-2xl font-bold font-mono tabular-nums gf-text-success">
             {formatCentsToBRL(netWorth.grossAssetsCents)}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-xs gf-text-muted tabular-nums">
             Contas: {formatCentsToBRL(netWorth.accountsTotalCents)} · Bens: {formatCentsToBRL(netWorth.assetsTotalCents)}
           </p>
         </div>
 
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Passivos Totais</p>
-          <p className="mt-2 text-2xl font-bold font-mono tabular-nums text-[#DC2626]">
+        <div className="gf-card gf-card-pad">
+          <p className="text-xs gf-text-muted">Passivos Totais</p>
+          <p className="mt-2 text-2xl font-bold font-mono tabular-nums gf-text-danger">
             {formatCentsToBRL(netWorth.totalLiabilitiesCents)}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-xs gf-text-muted tabular-nums">
             Dívidas: {formatCentsToBRL(netWorth.debtsTotalCents)} · Faturas: {formatCentsToBRL(netWorth.unpaidInvoicesCents)}
           </p>
         </div>
 
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Patrimônio Líquido</p>
+        <div className="gf-card gf-card-pad">
+          <p className="text-xs gf-text-muted">Patrimônio Líquido</p>
           <p
             className={`mt-2 text-2xl font-bold font-mono tabular-nums ${
               netWorth.netWorthCents >= 0
-                ? 'text-slate-900 dark:text-white'
-                : 'text-[#DC2626]'
+                ? 'gf-text'
+                : 'gf-text-danger'
             }`}
           >
             {formatCentsToBRL(netWorth.netWorthCents)}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs gf-text-muted">
             Ativos Brutos menos Passivos Totais
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gf-grid-gap">
+        <div className="lg:col-span-5 gf-card gf-card-pad">
+          <h2 className="text-sm font-semibold gf-text mb-4">
             Distribuição de Ativos
           </h2>
           {allocationData.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 py-10 text-center">
+            <p className="text-xs gf-text-muted py-10 text-center">
               Cadastre bens, investimentos ou saldos positivos para visualizar a alocação patrimonial.
             </p>
           ) : (
@@ -234,6 +244,13 @@ export function NetWorthPage() {
                       ))}
                     </Pie>
                     <Tooltip
+                      contentStyle={{
+                        backgroundColor: designTokens.surface,
+                        borderColor: designTokens.border,
+                        borderRadius: '10px',
+                        color: designTokens.foreground,
+                        fontSize: '12px',
+                      }}
                       formatter={(value) =>
                         new Intl.NumberFormat('pt-BR', {
                           style: 'currency',
@@ -255,9 +272,9 @@ export function NetWorthPage() {
                         className="w-2.5 h-2.5 rounded-sm"
                         style={{ backgroundColor: item.color }}
                       />
-                      <span className="text-slate-700 dark:text-slate-300">{item.name}</span>
+                      <span className="gf-text">{item.name}</span>
                     </div>
-                    <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-white">
+                    <span className="font-mono tabular-nums font-medium gf-text">
                       {new Intl.NumberFormat('pt-BR', {
                         style: 'currency',
                         currency: 'BRL',
@@ -270,15 +287,15 @@ export function NetWorthPage() {
           )}
         </div>
 
-        <div className="lg:col-span-7 p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="lg:col-span-7 gf-card gf-card-pad space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-sm font-semibold gf-text">
               Bens e Investimentos ({assets.length})
             </h2>
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
             >
               <Plus className="w-3.5 h-3.5" />
               Novo Ativo
@@ -287,15 +304,15 @@ export function NetWorthPage() {
 
           {assets.length === 0 ? (
             <div className="py-10 text-center space-y-2">
-              <p className="text-sm text-slate-600 dark:text-slate-300">
+              <p className="text-sm gf-text">
                 Nenhum bem ou investimento cadastrado.
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs gf-text-muted">
                 Adicione CDBs, ações, imóveis, veículos ou reservas de valor.
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y gf-border-base">
               {assets.map((asset) => (
                 <div
                   key={asset.id}
@@ -304,15 +321,15 @@ export function NetWorthPage() {
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0"
-                      style={{ backgroundColor: ASSET_CATEGORY_COLORS[asset.category] }}
+                      style={{ backgroundColor: chartColorMap[asset.category] }}
                     >
                       <TrendingUp className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      <p className="text-sm font-semibold gf-text truncate">
                         {asset.name}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs gf-text-muted">
                         {ASSET_CATEGORY_LABELS[asset.category]} · {LIQUIDITY_LABELS[asset.liquidity]}
                         {activeProfileScope === 'all'
                           ? ` · ${profileMap.get(resolveEntityProfileId(asset.profileId, profiles))?.name ?? 'Pessoal'}`
@@ -322,14 +339,14 @@ export function NetWorthPage() {
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
+                    <span className="font-mono tabular-nums text-sm font-bold gf-text">
                       {formatCentsToBRL(asset.valueCents)}
                     </span>
                     <button
                       type="button"
                       onClick={() => openEdit(asset)}
                       aria-label="Editar ativo"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB]"
+                      className="p-1.5 rounded-lg gf-text-muted hover:gf-text-primary hover:bg-[var(--gf-surface-secondary)] transition-colors"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -337,7 +354,7 @@ export function NetWorthPage() {
                       type="button"
                       onClick={() => setDeleting(asset)}
                       aria-label="Excluir ativo"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#DC2626]"
+                      className="p-1.5 rounded-lg gf-text-muted hover:gf-text-danger hover:bg-[var(--gf-surface-secondary)] transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -356,13 +373,13 @@ export function NetWorthPage() {
       >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Perfil
             </label>
             <select
               value={profileId}
               onChange={(e) => setProfileId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -373,7 +390,7 @@ export function NetWorthPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Nome do Ativo / Bem
             </label>
             <input
@@ -383,19 +400,19 @@ export function NetWorthPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex.: Tesouro Selic, Apartamento, ETF..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Classe
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as AssetCategory)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 <option value="fixed_income">Renda Fixa</option>
                 <option value="equities">Renda Variável</option>
@@ -406,13 +423,13 @@ export function NetWorthPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Liquidez
               </label>
               <select
                 value={liquidity}
                 onChange={(e) => setLiquidity(e.target.value as AssetLiquidity)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm"
               >
                 <option value="high">Alta</option>
                 <option value="medium">Média</option>
@@ -420,7 +437,7 @@ export function NetWorthPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium gf-text-muted mb-1">
                 Valor Atual (R$)
               </label>
               <input
@@ -429,13 +446,13 @@ export function NetWorthPage() {
                 inputMode="decimal"
                 value={valueText}
                 onChange={(e) => setValueText(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium gf-text-muted mb-1">
               Observações (opcional)
             </label>
             <input
@@ -443,22 +460,22 @@ export function NetWorthPage() {
               maxLength={240}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             />
           </div>
 
-          <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700"
+              className="gf-btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white"
+              className="gf-btn-primary px-4 py-2 text-sm font-semibold"
             >
               {busy ? 'Salvando...' : 'Salvar Ativo'}
             </button>

@@ -325,34 +325,34 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="gf-stack-gap gf-page-enter">
       {/* Privacy Guarantee Banner */}
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start gap-3.5">
-        <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-[#16A34A] dark:text-emerald-400 flex items-center justify-center shrink-0">
+      <div className="gf-card gf-card-pad flex items-start gap-3.5">
+        <div className="w-10 h-10 rounded-lg gf-bg-success-soft gf-text-success flex items-center justify-center shrink-0">
           <ShieldCheck className="w-5 h-5" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-semibold gf-text">
             Importação Segura com Remoção Automática de Dados Sensíveis
           </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Seu arquivo é lido exclusivamente no navegador. O sistema extrai apenas movimentações reais (dinheiro que entrou, saiu ou compras/pagamentos de fatura), ignora linhas de saldo como <strong>&quot;Saldo do dia&quot;</strong> e corta <strong>nome completo, CPF, CNPJ, RG, agência, conta, número de cartão, CVV, endereço, CEP, telefone e e-mail</strong>. O arquivo original nunca é salvo.
+          <p className="text-xs gf-text-muted leading-relaxed">
+            Seu arquivo é lido exclusivamente no navegador. O sistema extrai apenas movimentações reais (dinheiro que entrou, saiu ou compras/pagamentos de fatura), ignora linhas de saldo como <strong className="gf-text">&quot;Saldo do dia&quot;</strong> e corta <strong className="gf-text">nome completo, CPF, CNPJ, RG, agência, conta, número de cartão, CVV, endereço, CEP, telefone e e-mail</strong>. O arquivo original nunca é salvo.
           </p>
         </div>
       </div>
 
       {importedResultCount !== null && (
-        <div className="p-5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="gf-card gf-card-pad gf-bg-success-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="w-5 h-5 text-[#16A34A] dark:text-emerald-400 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-5 h-5 gf-text-success shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              <p className="text-sm font-semibold gf-text">
                 {importedResultCount}{' '}
                 {importedResultCount === 1
                   ? 'lançamento importado com sucesso!'
                   : 'lançamentos importados com sucesso!'}
               </p>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+              <p className="text-xs gf-text-muted mt-0.5">
                 Somente os itens selecionados e já limpos de dados sensíveis foram gravados na sua conta.
               </p>
             </div>
@@ -362,7 +362,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate(mode === 'credit_card' ? 'invoices' : 'transactions')}
-                className="px-3.5 py-2 text-xs font-semibold rounded-lg gf-accent-btn whitespace-nowrap"
+                className="gf-btn-primary px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
               >
                 {mode === 'credit_card' ? 'Ver Faturas' : 'Ver Lançamentos'}
               </button>
@@ -372,26 +372,26 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
       )}
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+        <div className="p-4 rounded-xl gf-bg-danger-soft border gf-border-base text-xs gf-text-danger">
           {error}
         </div>
       )}
 
       {/* Step 1: Configuration & Upload */}
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
+      <div className="gf-card gf-card-pad space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium gf-text-muted mb-1.5">
               Tipo de Documento
             </label>
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+            <div className="grid grid-cols-2 gap-1 p-1 gf-segmented">
               <button
                 type="button"
                 onClick={() => handleModeChange('bank_statement')}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-md transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold transition-colors ${
                   mode === 'bank_statement'
-                    ? 'bg-white dark:bg-slate-900 gf-accent-text shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
+                    ? 'gf-segmented-active gf-text-primary'
+                    : 'gf-text-muted'
                 }`}
               >
                 <Landmark className="w-3.5 h-3.5" />
@@ -400,10 +400,10 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               <button
                 type="button"
                 onClick={() => handleModeChange('credit_card')}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-md transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold transition-colors ${
                   mode === 'credit_card'
-                    ? 'bg-white dark:bg-slate-900 gf-accent-text shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
+                    ? 'gf-segmented-active gf-text-primary'
+                    : 'gf-text-muted'
                 }`}
               >
                 <CreditCard className="w-3.5 h-3.5" />
@@ -413,13 +413,13 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium gf-text-muted mb-1.5">
               Perfil de Destino
             </label>
             <select
               value={selectedProfileId}
               onChange={(e) => setSelectedProfileId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input w-full px-3 py-2 text-sm"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -431,14 +431,14 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
 
           {mode === 'bank_statement' ? (
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium gf-text-muted mb-1.5">
                 Conta de Destino
               </label>
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
                 disabled={profileAccounts.length === 0}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-60"
+                className="gf-input w-full px-3 py-2 text-sm disabled:opacity-60"
               >
                 {profileAccounts.length === 0 ? (
                   <option value="">Nenhuma conta neste perfil</option>
@@ -453,14 +453,14 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium gf-text-muted mb-1.5">
                 Cartão de Destino
               </label>
               <select
                 value={cardId}
                 onChange={(e) => setCardId(e.target.value)}
                 disabled={profileCards.length === 0}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-60"
+                className="gf-input w-full px-3 py-2 text-sm disabled:opacity-60"
               >
                 {profileCards.length === 0 ? (
                   <option value="">Nenhum cartão neste perfil</option>
@@ -477,7 +477,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label className="block text-xs font-medium gf-text-muted mb-1">
             Nome do titular para cortar e ocultar (opcional)
           </label>
           <input
@@ -486,21 +486,21 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
             value={holderNameToStrip}
             onChange={(e) => setHolderNameToStrip(e.target.value)}
             placeholder="Ex.: se o extrato tiver seu nome completo no meio das descrições, informe aqui para remover tudo automaticamente"
-            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            className="gf-input w-full px-3 py-2 text-sm"
           />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* File Dropzone */}
-          <div className="p-5 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col items-center justify-center text-center space-y-3">
-            <div className="w-10 h-10 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center gf-accent-text">
+          <div className="p-5 rounded-xl border-2 border-dashed gf-border-base gf-surface-secondary flex flex-col items-center justify-center text-center space-y-3">
+            <div className="w-10 h-10 rounded-lg gf-surface border gf-border-base flex items-center justify-center gf-text-primary">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              <p className="text-sm font-semibold gf-text">
                 Enviar arquivo de extrato ou fatura
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs gf-text-muted mt-0.5">
                 Aceita CSV, OFX, QFX, TXT ou PDF com texto selecionável
               </p>
             </div>
@@ -516,7 +516,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                 type="button"
                 disabled={parsing}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg gf-accent-btn disabled:opacity-60 whitespace-nowrap"
+                className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-60 whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5" />
                 {parsing ? 'Lendo e sanitizando...' : 'Selecionar Arquivo'}
@@ -526,7 +526,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                   type="button"
                   onClick={() => void runFileParse(selectedFile)}
                   disabled={parsing}
-                  className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 whitespace-nowrap"
+                  className="gf-btn-secondary px-3 py-2 text-xs font-medium whitespace-nowrap"
                 >
                   Reprocessar ({selectedFile.name})
                 </button>
@@ -536,7 +536,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
 
           {/* Paste Text Fallback */}
           <div className="flex flex-col space-y-2">
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            <label className="text-xs font-medium gf-text-muted">
               Ou cole as linhas do extrato / fatura aqui
             </label>
             <textarea
@@ -544,14 +544,14 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               value={pastedText}
               onChange={(e) => setPastedText(e.target.value)}
               placeholder={'Exemplo:\n12/11/2026 Supermercado Central -245,90\n15/11/2026 Salário Mensal +4500,00'}
-              className="flex-1 w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="gf-input flex-1 w-full px-3 py-2 text-xs font-mono"
             />
             <div className="flex items-center justify-end gap-2">
               {(candidates.length > 0 || pastedText || selectedFile) && (
                 <button
                   type="button"
                   onClick={handleClear}
-                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="gf-btn-secondary inline-flex items-center gap-1 px-3 py-2 text-xs font-medium"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Limpar
@@ -561,7 +561,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                 type="button"
                 onClick={handleParseText}
                 disabled={parsing || !pastedText.trim()}
-                className="px-4 py-2 text-xs font-semibold rounded-lg gf-accent-btn disabled:opacity-50 whitespace-nowrap"
+                className="gf-btn-primary px-4 py-2 text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
               >
                 Processar e Remover Dados Sensíveis
               </button>
@@ -572,15 +572,15 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
 
       {/* PII Sanitization Audit Summary */}
       {redaction && (
-        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="gf-card gf-card-pad space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#16A34A]" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <ShieldCheck className="w-4 h-4 gf-text-success" />
+              <h3 className="text-sm font-semibold gf-text">
                 Auditoria de Privacidade ({detectedFormat?.toUpperCase() || 'TEXTO'})
               </h3>
             </div>
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
+            <span className="text-xs font-medium gf-text-muted tabular-nums">
               {redaction.totalRemoved} dados sensíveis removidos · {redaction.removedLineCount} cabeçalhos descartados
               {ignoredBalanceLines > 0
                 ? ` · ${ignoredBalanceLines} linha(s) de saldo/resumo ignorada(s)`
@@ -589,27 +589,27 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-              <p className="text-slate-500 dark:text-slate-400">CPF / CNPJ</p>
-              <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+            <div className="p-3 rounded-lg gf-surface-secondary border gf-border-base">
+              <p className="gf-text-muted">CPF / CNPJ</p>
+              <p className="text-base font-bold font-mono tabular-nums gf-text mt-0.5">
                 {redaction.cpfCnpjCount}
               </p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-              <p className="text-slate-500 dark:text-slate-400">Dados Bancários</p>
-              <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+            <div className="p-3 rounded-lg gf-surface-secondary border gf-border-base">
+              <p className="gf-text-muted">Dados Bancários</p>
+              <p className="text-base font-bold font-mono tabular-nums gf-text mt-0.5">
                 {redaction.bankDataCount}
               </p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-              <p className="text-slate-500 dark:text-slate-400">Cartões / CVV</p>
-              <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+            <div className="p-3 rounded-lg gf-surface-secondary border gf-border-base">
+              <p className="gf-text-muted">Cartões / CVV</p>
+              <p className="text-base font-bold font-mono tabular-nums gf-text mt-0.5">
                 {redaction.cardDataCount}
               </p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-              <p className="text-slate-500 dark:text-slate-400">Nomes / Contatos / End.</p>
-              <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+            <div className="p-3 rounded-lg gf-surface-secondary border gf-border-base">
+              <p className="gf-text-muted">Nomes / Contatos / End.</p>
+              <p className="text-base font-bold font-mono tabular-nums gf-text mt-0.5">
                 {redaction.personalIdentityCount}
               </p>
             </div>
@@ -618,9 +618,9 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
       )}
 
       {warnings.length > 0 && (
-        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
+        <div className="p-4 rounded-xl gf-bg-warning-soft border gf-border-base text-xs gf-text-warning flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <div className="space-y-1">
+          <div className="space-y-1 gf-text">
             {warnings.map((w, idx) => (
               <p key={idx}>{w}</p>
             ))}
@@ -630,22 +630,22 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
 
       {/* Step 2: Review Table with Checkboxes */}
       {candidates.length > 0 && (
-        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="gf-card overflow-hidden">
+          <div className="p-4 sm:p-5 border-b gf-border-base flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-sm font-semibold gf-text">
                 Revisar Lançamentos para Subir ({selectedItems.length} de {candidates.length} marcados)
               </h3>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs gf-text-muted tabular-nums">
                 <span>
                   Receitas marcadas ({selectedTotals.incomeCount}):{' '}
-                  <strong className="text-[#16A34A] dark:text-emerald-400">
+                  <strong className="gf-text-success">
                     {formatCentsToBRL(selectedTotals.incomeCents)}
                   </strong>
                 </span>
                 <span>
                   Despesas marcadas ({selectedTotals.expenseCount}):{' '}
-                  <strong className="text-[#DC2626] dark:text-red-400">
+                  <strong className="gf-text-danger">
                     {formatCentsToBRL(selectedTotals.expenseCents)}
                   </strong>
                 </span>
@@ -653,9 +653,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                   Diferença líquida:{' '}
                   <strong
                     className={
-                      selectedTotals.netCents >= 0
-                        ? 'text-slate-900 dark:text-white'
-                        : 'text-[#DC2626] dark:text-red-400'
+                      selectedTotals.netCents >= 0 ? 'gf-text' : 'gf-text-danger'
                     }
                   >
                     {formatCentsToBRL(selectedTotals.netCents)}
@@ -668,14 +666,14 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               <button
                 type="button"
                 onClick={selectAll}
-                className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="gf-btn-secondary px-2.5 py-1.5 text-xs font-medium"
               >
                 Selecionar todos
               </button>
               <button
                 type="button"
                 onClick={unselectAll}
-                className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="gf-btn-secondary px-2.5 py-1.5 text-xs font-medium"
               >
                 Desmarcar todos
               </button>
@@ -683,7 +681,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                 <button
                   type="button"
                   onClick={unselectDuplicates}
-                  className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                  className="gf-btn-secondary gf-text-warning px-2.5 py-1.5 text-xs font-medium"
                 >
                   Desmarcar possíveis duplicados
                 </button>
@@ -692,7 +690,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                 type="button"
                 disabled={importing || selectedItems.length === 0}
                 onClick={() => void handleImportSelected()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg gf-accent-btn disabled:opacity-50 whitespace-nowrap"
+                className="gf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {importing
@@ -703,14 +701,14 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
           </div>
 
           {hasSelectedCreditIncome && (
-            <div className="px-4 py-3 bg-blue-50/70 dark:bg-blue-950/30 border-b border-blue-200 dark:border-blue-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <span className="text-slate-700 dark:text-blue-200">
+            <div className="px-4 py-3 gf-bg-primary-soft border-b gf-border-base flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <span className="gf-text">
                 Há linhas marcadas como <strong>Receita / Estorno</strong> na fatura. Escolha em qual conta do perfil elas devem entrar:
               </span>
               <select
                 value={fallbackAccountId}
                 onChange={(e) => setFallbackAccountId(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                className="gf-input px-2.5 py-1.5 text-xs"
               >
                 {profileAccounts.length === 0 ? (
                   <option value="">Sem conta neste perfil</option>
@@ -726,56 +724,52 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="gf-table text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-left">
-                  <th className="px-3 py-3 w-10 text-center">
+                <tr>
+                  <th className="px-3 w-10 text-center">
                     <input
                       type="checkbox"
                       checked={allSelected}
                       onChange={() => (allSelected ? unselectAll() : selectAll())}
                       aria-label="Selecionar ou desmarcar todos os lançamentos"
-                      className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                      className="w-4 h-4 accent-[var(--gf-primary)] cursor-pointer"
                     />
                   </th>
-                  <th className="px-3 py-3 font-medium">Data</th>
-                  <th className="px-3 py-3 font-medium min-w-[200px]">Descrição (sanitizada)</th>
-                  <th className="px-3 py-3 font-medium">Tipo</th>
-                  <th className="px-3 py-3 font-medium">Categoria</th>
-                  <th className="px-3 py-3 font-medium">Status</th>
-                  <th className="px-3 py-3 font-medium text-right">Valor (R$)</th>
+                  <th className="px-3">Data</th>
+                  <th className="px-3 min-w-[200px]">Descrição (sanitizada)</th>
+                  <th className="px-3">Tipo</th>
+                  <th className="px-3">Categoria</th>
+                  <th className="px-3">Status</th>
+                  <th className="px-3 text-right">Valor (R$)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody>
                 {candidates.map((row) => {
                   const rowCategories = categories.filter((c) => c.type === row.type);
                   return (
                     <tr
                       key={row.tempId}
-                      className={`transition-colors ${
-                        row.selected
-                          ? 'bg-white dark:bg-slate-900'
-                          : 'bg-slate-50/70 dark:bg-slate-900/40 opacity-60'
-                      }`}
+                      className={row.selected ? '' : 'opacity-60'}
                     >
-                      <td className="px-3 py-2.5 text-center">
+                      <td className="px-3 text-center">
                         <input
                           type="checkbox"
                           checked={row.selected}
                           onChange={() => toggleRow(row.tempId)}
                           aria-label={`Selecionar ${row.description}`}
-                          className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                          className="w-4 h-4 accent-[var(--gf-primary)] cursor-pointer"
                         />
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3">
                         <input
                           type="date"
                           value={row.date}
                           onChange={(e) => updateRow(row.tempId, { date: e.target.value })}
-                          className="px-2 py-1 text-xs tabular-nums rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                          className="gf-input px-2 py-1 text-xs tabular-nums"
                         />
                       </td>
-                      <td className="px-3 py-2.5 space-y-1">
+                      <td className="px-3 space-y-1">
                         <input
                           type="text"
                           maxLength={120}
@@ -783,44 +777,42 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                           onChange={(e) =>
                             updateRow(row.tempId, { description: e.target.value })
                           }
-                          className="w-full px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                          className="gf-input w-full px-2 py-1 text-xs"
                         />
                         {(row.isPossibleDuplicate || row.isCreditCardPaymentLine) && (
                           <div className="flex flex-wrap items-center gap-2 text-[11px]">
                             {row.isPossibleDuplicate && (
-                              <span className="text-amber-600 dark:text-amber-400 font-medium">
+                              <span className="gf-text-warning font-medium">
                                 · Possível duplicado já lançado
                               </span>
                             )}
                             {row.isCreditCardPaymentLine && (
-                              <span className="text-slate-500 dark:text-slate-400">
+                              <span className="gf-text-muted">
                                 · Pagamento/estorno de fatura (desmarcado por padrão)
                               </span>
                             )}
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3">
                         <select
                           value={row.type}
                           onChange={(e) =>
                             updateRow(row.tempId, { type: e.target.value as TransactionType })
                           }
-                          className={`px-2 py-1 text-xs font-semibold rounded border bg-white dark:bg-slate-800 ${
-                            row.type === 'income'
-                              ? 'border-emerald-300 dark:border-emerald-800 text-[#16A34A] dark:text-emerald-400'
-                              : 'border-red-300 dark:border-red-800 text-[#DC2626] dark:text-red-400'
+                          className={`gf-input px-2 py-1 text-xs font-semibold ${
+                            row.type === 'income' ? 'gf-text-success' : 'gf-text-danger'
                           }`}
                         >
                           <option value="expense">Despesa</option>
                           <option value="income">Receita</option>
                         </select>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3">
                         <select
                           value={row.categoryId}
                           onChange={(e) => updateRow(row.tempId, { categoryId: e.target.value })}
-                          className="px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                          className="gf-input px-2 py-1 text-xs"
                         >
                           {rowCategories.map((cat) => (
                             <option key={cat.id} value={cat.id}>
@@ -829,9 +821,9 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                           ))}
                         </select>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3">
                         {mode === 'credit_card' && row.type === 'expense' ? (
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          <span className="text-[11px] gf-text-muted whitespace-nowrap">
                             Na fatura
                           </span>
                         ) : (
@@ -842,7 +834,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                                 status: e.target.value as TransactionStatus,
                               })
                             }
-                            className="px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                            className="gf-input px-2 py-1 text-xs"
                           >
                             <option value="paid">
                               {row.type === 'income' ? 'Recebida' : 'Paga'}
@@ -851,7 +843,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                           </select>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 text-right">
                         <input
                           type="text"
                           inputMode="decimal"
@@ -861,7 +853,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
                             updateRow(row.tempId, { amountCents: cents });
                             e.target.value = formatCentsToInput(cents);
                           }}
-                          className="w-24 px-2 py-1 text-xs text-right font-mono tabular-nums rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                          className="gf-input w-24 px-2 py-1 text-xs text-right font-mono tabular-nums"
                         />
                       </td>
                     </tr>
