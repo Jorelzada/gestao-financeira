@@ -293,6 +293,67 @@ export function splitInstallmentsInCents(totalCents: number, count: number): num
 }
 
 /**
+ * Computes the net settled movement delta (in cents) applied to an account
+ * by paid account transactions, transfers, and credit card invoice payments.
+ */
+export function computeAccountMovementsDeltaCents(
+  accountId: string,
+  transactions: Transaction[],
+  transfers: Transfer[],
+  invoicePayments: InvoicePayment[]
+): number {
+  let delta = 0;
+
+  for (const tx of transactions) {
+    if (tx.paymentMethod !== 'account' || tx.accountId !== accountId || tx.status !== 'paid') {
+      continue;
+    }
+    if (tx.type === 'income') {
+      delta += tx.amountCents;
+    } else {
+      delta -= tx.amountCents;
+    }
+  }
+
+  for (const tr of transfers) {
+    if (tr.fromAccountId === accountId) {
+      delta -= tr.amountCents;
+    }
+    if (tr.toAccountId === accountId) {
+      delta += tr.amountCents;
+    }
+  }
+
+  for (const pay of invoicePayments) {
+    if (pay.accountId === accountId) {
+      delta -= pay.amountCents;
+    }
+  }
+
+  return delta;
+}
+
+/**
+ * Computes the initialBalanceCents an account needs so that adding all settled
+ * movements yields the exact desired real current balance in the bank.
+ */
+export function computeInitialBalanceForTargetCurrentBalanceCents(
+  targetCurrentBalanceCents: number,
+  accountId: string,
+  transactions: Transaction[],
+  transfers: Transfer[],
+  invoicePayments: InvoicePayment[]
+): number {
+  const movementsDelta = computeAccountMovementsDeltaCents(
+    accountId,
+    transactions,
+    transfers,
+    invoicePayments
+  );
+  return targetCurrentBalanceCents - movementsDelta;
+}
+
+/**
  * Computes an account's real-time balance in cents.
  * Transfers adjust balances without affecting income/expense metrics.
  * Invoice payments deduct from the paying account without duplicating expense totals.
@@ -303,35 +364,10 @@ export function computeAccountBalanceCents(
   transfers: Transfer[],
   invoicePayments: InvoicePayment[]
 ): number {
-  let balance = account.initialBalanceCents;
-
-  for (const tx of transactions) {
-    if (tx.paymentMethod !== 'account' || tx.accountId !== account.id || tx.status !== 'paid') {
-      continue;
-    }
-    if (tx.type === 'income') {
-      balance += tx.amountCents;
-    } else {
-      balance -= tx.amountCents;
-    }
-  }
-
-  for (const tr of transfers) {
-    if (tr.fromAccountId === account.id) {
-      balance -= tr.amountCents;
-    }
-    if (tr.toAccountId === account.id) {
-      balance += tr.amountCents;
-    }
-  }
-
-  for (const pay of invoicePayments) {
-    if (pay.accountId === account.id) {
-      balance -= pay.amountCents;
-    }
-  }
-
-  return balance;
+  return (
+    account.initialBalanceCents +
+    computeAccountMovementsDeltaCents(account.id, transactions, transfers, invoicePayments)
+  );
 }
 
 export interface MonthlySummary {

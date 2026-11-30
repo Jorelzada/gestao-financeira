@@ -12,6 +12,8 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
 import {
+  computeAccountBalanceCents,
+  computeAccountMovementsDeltaCents,
   formatCentsToBRL,
   formatCentsToInput,
   parseBRLToCents,
@@ -41,10 +43,13 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     allAccounts,
     allCards,
     allTransactions,
+    allTransfers,
+    allInvoicePayments,
     categories,
   } = useFinanceData();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const reconciledAccountRef = useRef<string>('');
 
   const [mode, setMode] = useState<StatementImportMode>('bank_statement');
   const [selectedProfileId, setSelectedProfileId] = useState<string>(defaultWriteProfileId);
@@ -62,8 +67,16 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
   const [detectedFormat, setDetectedFormat] = useState<string | null>(null);
   const [redaction, setRedaction] = useState<RedactionSummary | null>(null);
   const [ignoredBalanceLines, setIgnoredBalanceLines] = useState<number>(0);
+  const [detectedClosingBalanceCents, setDetectedClosingBalanceCents] = useState<number | null>(
+    null
+  );
+  const [balanceSyncMode, setBalanceSyncMode] = useState<'keep_target_balance' | 'add_to_balance'>(
+    'add_to_balance'
+  );
+  const [targetRealBalanceText, setTargetRealBalanceText] = useState('0,00');
   const [candidates, setCandidates] = useState<ImportedTransactionCandidate[]>([]);
   const [importedResultCount, setImportedResultCount] = useState<number | null>(null);
+  const [importedBalanceNote, setImportedBalanceNote] = useState<string | null>(null);
 
   // Sync default profile when workspace scope changes and user hasn't picked rows yet
   useEffect(() => {
@@ -112,12 +125,58 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     }
   }, [profileCards, cardId]);
 
+  const applySmartReconciliationDefaults = (
+    targetAccId: string,
+    closingCents: number | null
+  ) => {
+    reconciledAccountRef.current = targetAccId;
+    const acc = allAccounts.find((a) => a.id === targetAccId);
+    if (!acc) {
+      setBalanceSyncMode('add_to_balance');
+      setTargetRealBalanceText(closingCents !== null ? formatCentsToInput(closingCents) : '0,00');
+      return;
+    }
+    const accCurrentBalance = computeAccountBalanceCents(
+      acc,
+      allTransactions,
+      allTransfers,
+      allInvoicePayments
+    );
+    const hasPriorMovements =
+      allTransactions.some((t) => t.paymentMethod === 'account' && t.accountId === acc.id) ||
+      allTransfers.some((tr) => tr.fromAccountId === acc.id || tr.toAccountId === acc.id) ||
+      allInvoicePayments.some((p) => p.accountId === acc.id);
+
+    if (!hasPriorMovements && accCurrentBalance !== 0) {
+      setBalanceSyncMode('keep_target_balance');
+      setTargetRealBalanceText(formatCentsToInput(accCurrentBalance));
+    } else if (!hasPriorMovements && closingCents !== null) {
+      setBalanceSyncMode('keep_target_balance');
+      setTargetRealBalanceText(formatCentsToInput(closingCents));
+    } else {
+      setBalanceSyncMode('add_to_balance');
+      setTargetRealBalanceText(formatCentsToInput(closingCents ?? accCurrentBalance));
+    }
+  };
+
+  useEffect(() => {
+    if (
+      mode === 'bank_statement' &&
+      candidates.length > 0 &&
+      accountId &&
+      reconciledAccountRef.current !== accountId
+    ) {
+      applySmartReconciliationDefaults(accountId, detectedClosingBalanceCents);
+    }
+  });
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     e.target.value = '';
     setSelectedFile(file);
     setError(null);
     setImportedResultCount(null);
+    setImportedBalanceNote(null);
     if (!file) return;
 
     await runFileParse(file);
@@ -129,6 +188,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     setError(null);
     setWarnings([]);
     setImportedResultCount(null);
+    setImportedBalanceNote(null);
     try {
       const result = await parseStatementFile(file, {
         mode: activeMode,
@@ -136,11 +196,17 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
         holderNameToStrip,
         existingTransactions: allTransactions,
       });
+      const closing =
+        typeof result.detectedClosingBalanceCents === 'number'
+          ? result.detectedClosingBalanceCents
+          : null;
       setDetectedFormat(result.detectedFormat);
       setRedaction(result.redaction);
       setIgnoredBalanceLines(result.ignoredBalanceLineCount);
+      setDetectedClosingBalanceCents(closing);
       setWarnings(result.warnings);
       setCandidates(result.items);
+      applySmartReconciliationDefaults(accountId, closing);
     } catch (err) {
       setError(
         err instanceof Error
@@ -167,6 +233,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     setError(null);
     setWarnings([]);
     setImportedResultCount(null);
+    setImportedBalanceNote(null);
 
     const result = parseStatementText(pastedText, {
       mode,
@@ -174,25 +241,34 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
       holderNameToStrip,
       existingTransactions: allTransactions,
     });
+    const closing =
+      typeof result.detectedClosingBalanceCents === 'number'
+        ? result.detectedClosingBalanceCents
+        : null;
     setDetectedFormat(result.detectedFormat);
     setRedaction(result.redaction);
     setIgnoredBalanceLines(result.ignoredBalanceLineCount);
+    setDetectedClosingBalanceCents(closing);
     setWarnings(result.warnings);
     setCandidates(result.items);
+    applySmartReconciliationDefaults(accountId, closing);
     // Clear raw pasted text immediately after sanitizing into candidate rows
     setPastedText('');
   };
 
   const handleClear = () => {
+    reconciledAccountRef.current = '';
     setSelectedFile(null);
     setPastedText('');
     setCandidates([]);
     setRedaction(null);
     setIgnoredBalanceLines(0);
+    setDetectedClosingBalanceCents(null);
     setWarnings([]);
     setDetectedFormat(null);
     setError(null);
     setImportedResultCount(null);
+    setImportedBalanceNote(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -268,6 +344,65 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
   const hasSelectedCreditIncome =
     mode === 'credit_card' && selectedItems.some((item) => item.type === 'income');
 
+  const selectedBankAccount = useMemo(
+    () => (mode === 'bank_statement' ? allAccounts.find((a) => a.id === accountId) ?? null : null),
+    [mode, allAccounts, accountId]
+  );
+
+  const accountHasPriorMovements = useMemo(() => {
+    if (!selectedBankAccount) return false;
+    return (
+      allTransactions.some(
+        (t) => t.paymentMethod === 'account' && t.accountId === selectedBankAccount.id
+      ) ||
+      allTransfers.some(
+        (tr) =>
+          tr.fromAccountId === selectedBankAccount.id ||
+          tr.toAccountId === selectedBankAccount.id
+      ) ||
+      allInvoicePayments.some((p) => p.accountId === selectedBankAccount.id)
+    );
+  }, [selectedBankAccount, allTransactions, allTransfers, allInvoicePayments]);
+
+  const currentAccountBalanceCents = useMemo(() => {
+    if (!selectedBankAccount) return 0;
+    return computeAccountBalanceCents(
+      selectedBankAccount,
+      allTransactions,
+      allTransfers,
+      allInvoicePayments
+    );
+  }, [selectedBankAccount, allTransactions, allTransfers, allInvoicePayments]);
+
+  const existingMovementsDeltaCents = useMemo(() => {
+    if (!selectedBankAccount) return 0;
+    return computeAccountMovementsDeltaCents(
+      selectedBankAccount.id,
+      allTransactions,
+      allTransfers,
+      allInvoicePayments
+    );
+  }, [selectedBankAccount, allTransactions, allTransfers, allInvoicePayments]);
+
+  const importedPaidDeltaCents = useMemo(() => {
+    let delta = 0;
+    for (const item of selectedItems) {
+      if (item.status !== 'paid') continue;
+      delta += item.type === 'income' ? item.amountCents : -item.amountCents;
+    }
+    return delta;
+  }, [selectedItems]);
+
+  const parsedTargetRealBalanceCents = useMemo(
+    () => parseBRLToCents(targetRealBalanceText),
+    [targetRealBalanceText]
+  );
+
+  const reconciledInitialBalanceCents = useMemo(
+    () => parsedTargetRealBalanceCents - (existingMovementsDeltaCents + importedPaidDeltaCents),
+    [parsedTargetRealBalanceCents, existingMovementsDeltaCents, importedPaidDeltaCents]
+  );
+
   const handleImportSelected = async () => {
     if (!user || selectedItems.length === 0) return;
     setError(null);
@@ -288,6 +423,18 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
     }
 
     const chosenCard = allCards.find((c) => c.id === cardId);
+    const shouldReconcileBankBalance =
+      mode === 'bank_statement' &&
+      Boolean(selectedBankAccount) &&
+      balanceSyncMode === 'keep_target_balance';
+    const balanceNote =
+      mode === 'bank_statement' && selectedBankAccount
+        ? shouldReconcileBankBalance
+          ? `Saldo da conta "${selectedBankAccount.name}" conciliado em ${formatCentsToBRL(parsedTargetRealBalanceCents)}.`
+          : `Saldo previsto da conta "${selectedBankAccount.name}": ${formatCentsToBRL(
+              currentAccountBalanceCents + importedPaidDeltaCents
+            )}.`
+        : null;
 
     setImporting(true);
     try {
@@ -313,11 +460,20 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
             status: isCardExpense ? 'pending' : item.status,
             notes: item.notes,
           };
-        })
+        }),
+        shouldReconcileBankBalance && selectedBankAccount
+          ? [
+              {
+                accountId: selectedBankAccount.id,
+                initialBalanceCents: reconciledInitialBalanceCents,
+              },
+            ]
+          : undefined
       );
 
       handleClear();
       setImportedResultCount(count);
+      setImportedBalanceNote(balanceNote);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao gravar lançamentos importados.');
     } finally {
@@ -355,6 +511,7 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               </p>
               <p className="text-xs gf-text-muted mt-0.5">
                 Somente os itens selecionados e já limpos de dados sensíveis foram gravados na sua conta.
+                {importedBalanceNote ? ` ${importedBalanceNote}` : ''}
               </p>
             </div>
           </div>
@@ -700,6 +857,161 @@ export function ImportPage({ onNavigate }: ImportPageProps) {
               </button>
             </div>
           </div>
+
+          {mode === 'bank_statement' && selectedBankAccount && (
+            <div className="p-4 sm:p-5 border-b gf-border-base gf-surface-secondary space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-xs font-semibold gf-text">
+                    Conciliação do Saldo da Conta ({selectedBankAccount.name})
+                  </h4>
+                  <p className="text-xs gf-text-muted mt-0.5">
+                    Escolha se o saldo atual já reflete o dinheiro que sobrou hoje na conta ou se o extrato deve ser somado por cima.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 p-1 gf-segmented shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setBalanceSyncMode('keep_target_balance')}
+                    className={`py-1.5 px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      balanceSyncMode === 'keep_target_balance'
+                        ? 'gf-segmented-active gf-text-primary'
+                        : 'gf-text-muted'
+                    }`}
+                  >
+                    Manter / Definir saldo real final
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBalanceSyncMode('add_to_balance')}
+                    className={`py-1.5 px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      balanceSyncMode === 'add_to_balance'
+                        ? 'gf-segmented-active gf-text-primary'
+                        : 'gf-text-muted'
+                    }`}
+                  >
+                    Somar extrato ao saldo atual
+                  </button>
+                </div>
+              </div>
+
+              {balanceSyncMode === 'keep_target_balance' ? (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                  <div className="lg:col-span-5 space-y-1.5">
+                    <label className="block text-xs font-medium gf-text-muted">
+                      Saldo real na conta hoje / após este extrato (R$)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={targetRealBalanceText}
+                        onChange={(e) => setTargetRealBalanceText(e.target.value)}
+                        className="gf-input w-40 px-3 py-1.5 text-sm font-mono tabular-nums"
+                      />
+                      {detectedClosingBalanceCents !== null &&
+                        detectedClosingBalanceCents !== parsedTargetRealBalanceCents && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTargetRealBalanceText(
+                                formatCentsToInput(detectedClosingBalanceCents)
+                              )
+                            }
+                            className="gf-btn-secondary px-2.5 py-1.5 text-xs font-medium whitespace-nowrap"
+                          >
+                            Usar saldo final do extrato (
+                            {formatCentsToBRL(detectedClosingBalanceCents)})
+                          </button>
+                        )}
+                      {currentAccountBalanceCents !== parsedTargetRealBalanceCents && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTargetRealBalanceText(formatCentsToInput(currentAccountBalanceCents))
+                          }
+                          className="gf-btn-secondary px-2.5 py-1.5 text-xs font-medium whitespace-nowrap"
+                        >
+                          Manter saldo atual ({formatCentsToBRL(currentAccountBalanceCents)})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div className="p-2.5 rounded-lg gf-surface border gf-border-base">
+                      <p className="gf-text-muted">Saldo atual na conta</p>
+                      <p className="font-bold font-mono tabular-nums gf-text mt-0.5">
+                        {formatCentsToBRL(currentAccountBalanceCents)}
+                      </p>
+                    </div>
+                    <div className="p-2.5 rounded-lg gf-surface border gf-border-base">
+                      <p className="gf-text-muted">Impacto pago marcado</p>
+                      <p
+                        className={`font-bold font-mono tabular-nums mt-0.5 ${
+                          importedPaidDeltaCents >= 0 ? 'gf-text-success' : 'gf-text-danger'
+                        }`}
+                      >
+                        {importedPaidDeltaCents >= 0 ? '+' : ''}
+                        {formatCentsToBRL(importedPaidDeltaCents)}
+                      </p>
+                    </div>
+                    <div className="p-2.5 rounded-lg gf-surface border gf-border-base">
+                      <p className="gf-text-muted">Saldo final na conta</p>
+                      <p className="font-bold font-mono tabular-nums gf-text-primary mt-0.5">
+                        {formatCentsToBRL(parsedTargetRealBalanceCents)}
+                      </p>
+                      <p className="text-[11px] gf-text-muted mt-0.5">
+                        Saldo inicial ajustado: {formatCentsToBRL(reconciledInitialBalanceCents)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div className="p-2.5 rounded-lg gf-surface border gf-border-base">
+                      <p className="gf-text-muted">Saldo atual na conta</p>
+                      <p className="font-bold font-mono tabular-nums gf-text mt-0.5">
+                        {formatCentsToBRL(currentAccountBalanceCents)}
+                      </p>
+                    </div>
+                    <div className="p-2.5 rounded-lg gf-surface border gf-border-base">
+                      <p className="gf-text-muted">Impacto pago marcado</p>
+                      <p
+                        className={`font-bold font-mono tabular-nums mt-0.5 ${
+                          importedPaidDeltaCents >= 0 ? 'gf-text-success' : 'gf-text-danger'
+                        }`}
+                      >
+                        {importedPaidDeltaCents >= 0 ? '+' : ''}
+                        {formatCentsToBRL(importedPaidDeltaCents)}
+                      </p>
+                    </div>
+                    <div className="p-2.5 rounded-lg gf-surface border gf-border-base">
+                      <p className="gf-text-muted">Saldo após importar</p>
+                      <p className="font-bold font-mono tabular-nums gf-text mt-0.5">
+                        {formatCentsToBRL(currentAccountBalanceCents + importedPaidDeltaCents)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {!accountHasPriorMovements && currentAccountBalanceCents !== 0 && (
+                    <div className="p-3 rounded-lg gf-bg-warning-soft border gf-border-base text-xs gf-text flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 gf-text-warning shrink-0 mt-0.5" />
+                      <span>
+                        Esta conta já tem saldo inicial de{' '}
+                        <strong>{formatCentsToBRL(currentAccountBalanceCents)}</strong> sem
+                        lançamentos anteriores. Se esse valor já era o saldo real de hoje, use{' '}
+                        <strong>&quot;Manter / Definir saldo real final&quot;</strong> para não
+                        somar duas vezes.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {hasSelectedCreditIncome && (
             <div className="px-4 py-3 gf-bg-primary-soft border-b gf-border-base flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">

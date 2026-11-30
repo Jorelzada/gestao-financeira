@@ -5,6 +5,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useFinanceData } from '../contexts/FinanceDataContext';
 import {
   computeAccountBalanceCents,
+  computeAccountMovementsDeltaCents,
+  computeInitialBalanceForTargetCurrentBalanceCents,
   formatCentsToBRL,
   formatCentsToInput,
   parseBRLToCents,
@@ -31,9 +33,9 @@ export function AccountsPage() {
   const { user } = useAuth();
   const {
     accounts,
-    transactions,
-    transfers,
-    invoicePayments,
+    allTransactions,
+    allTransfers,
+    allInvoicePayments,
     profiles,
     activeProfileScope,
     defaultWriteProfileId,
@@ -50,8 +52,18 @@ export function AccountsPage() {
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
   const [type, setType] = useState<AccountType>('checking');
+  const [balanceEditMode, setBalanceEditMode] = useState<'current' | 'initial'>('initial');
   const [initialBalanceText, setInitialBalanceText] = useState('0,00');
   const [color, setColor] = useState('#2563EB');
+
+  const editingMovementsDeltaCents = editing
+    ? computeAccountMovementsDeltaCents(
+        editing.id,
+        allTransactions,
+        allTransfers,
+        allInvoicePayments
+      )
+    : 0;
 
   const openCreate = () => {
     setEditing(null);
@@ -59,20 +71,57 @@ export function AccountsPage() {
     setName('');
     setInstitution('');
     setType('checking');
+    setBalanceEditMode('initial');
     setInitialBalanceText('0,00');
     setColor('#2563EB');
     setModalOpen(true);
   };
 
   const openEdit = (acc: Account) => {
+    const delta = computeAccountMovementsDeltaCents(
+      acc.id,
+      allTransactions,
+      allTransfers,
+      allInvoicePayments
+    );
+    const currentBal = acc.initialBalanceCents + delta;
     setEditing(acc);
     setProfileId(resolveEntityProfileId(acc.profileId, profiles));
     setName(acc.name);
     setInstitution(acc.institution);
     setType(acc.type);
-    setInitialBalanceText(formatCentsToInput(acc.initialBalanceCents));
+    if (delta !== 0) {
+      setBalanceEditMode('current');
+      setInitialBalanceText(formatCentsToInput(currentBal));
+    } else {
+      setBalanceEditMode('initial');
+      setInitialBalanceText(formatCentsToInput(acc.initialBalanceCents));
+    }
     setColor(acc.color);
     setModalOpen(true);
+  };
+
+  const switchEditBalanceMode = (nextMode: 'current' | 'initial') => {
+    if (!editing || nextMode === balanceEditMode) return;
+    const enteredCents = parseBRLToCents(initialBalanceText);
+    if (nextMode === 'current') {
+      // Currently showing initial -> convert to current
+      setInitialBalanceText(formatCentsToInput(enteredCents + editingMovementsDeltaCents));
+    } else {
+      // Currently showing current -> convert to initial
+      setInitialBalanceText(
+        formatCentsToInput(
+          computeInitialBalanceForTargetCurrentBalanceCents(
+            enteredCents,
+            editing.id,
+            allTransactions,
+            allTransfers,
+            allInvoicePayments
+          )
+        )
+      );
+    }
+    setBalanceEditMode(nextMode);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -80,7 +129,17 @@ export function AccountsPage() {
     if (!user || !name.trim()) return;
     setBusy(true);
     try {
-      const initialBalanceCents = parseBRLToCents(initialBalanceText);
+      const enteredCents = parseBRLToCents(initialBalanceText);
+      const initialBalanceCents =
+        editing && balanceEditMode === 'current'
+          ? computeInitialBalanceForTargetCurrentBalanceCents(
+              enteredCents,
+              editing.id,
+              allTransactions,
+              allTransfers,
+              allInvoicePayments
+            )
+          : enteredCents;
       if (editing) {
         await updateAccount(user.uid, editing.id, {
           profileId,
@@ -120,7 +179,8 @@ export function AccountsPage() {
   const activeAccounts = accounts.filter((a) => !a.archived);
   const archivedAccounts = accounts.filter((a) => a.archived);
   const totalBalance = activeAccounts.reduce(
-    (sum, a) => sum + computeAccountBalanceCents(a, transactions, transfers, invoicePayments),
+    (sum, a) =>
+      sum + computeAccountBalanceCents(a, allTransactions, allTransfers, allInvoicePayments),
     0
   );
 
@@ -149,9 +209,9 @@ export function AccountsPage() {
         {activeAccounts.map((acc) => {
           const currentBalance = computeAccountBalanceCents(
             acc,
-            transactions,
-            transfers,
-            invoicePayments
+            allTransactions,
+            allTransfers,
+            allInvoicePayments
           );
           return (
             <div
@@ -325,9 +385,40 @@ export function AccountsPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium gf-text-muted mb-1">
-              Saldo Inicial (R$)
+          <div className="space-y-2">
+            {editing && editingMovementsDeltaCents !== 0 && (
+              <div className="grid grid-cols-2 gap-1 p-1 gf-segmented">
+                <button
+                  type="button"
+                  onClick={() => switchEditBalanceMode('current')}
+                  className={`py-1.5 px-2.5 text-xs font-semibold transition-colors ${
+                    balanceEditMode === 'current'
+                      ? 'gf-segmented-active gf-text-primary'
+                      : 'gf-text-muted'
+                  }`}
+                >
+                  Saldo Real Hoje
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchEditBalanceMode('initial')}
+                  className={`py-1.5 px-2.5 text-xs font-semibold transition-colors ${
+                    balanceEditMode === 'initial'
+                      ? 'gf-segmented-active gf-text-primary'
+                      : 'gf-text-muted'
+                  }`}
+                >
+                  Saldo Inicial
+                </button>
+              </div>
+            )}
+
+            <label className="block text-xs font-medium gf-text-muted">
+              {editing
+                ? balanceEditMode === 'current'
+                  ? 'Saldo Real na Conta Hoje (R$)'
+                  : 'Saldo Inicial (antes dos lançamentos) (R$)'
+                : 'Saldo Atual / Inicial (R$)'}
             </label>
             <input
               type="text"
@@ -336,6 +427,23 @@ export function AccountsPage() {
               onChange={(e) => setInitialBalanceText(e.target.value)}
               className="gf-input w-full px-3 py-2 text-sm font-mono tabular-nums"
             />
+            {editing && editingMovementsDeltaCents !== 0 ? (
+              <p className="text-[11px] gf-text-muted leading-relaxed">
+                {balanceEditMode === 'current'
+                  ? `Com ${formatCentsToBRL(editingMovementsDeltaCents)} de movimentações já registradas, o saldo inicial anterior será ajustado para ${formatCentsToBRL(
+                      parseBRLToCents(initialBalanceText) - editingMovementsDeltaCents
+                    )}.`
+                  : `Saldo atual resultante na conta após as movimentações: ${formatCentsToBRL(
+                      parseBRLToCents(initialBalanceText) + editingMovementsDeltaCents
+                    )}.`}
+              </p>
+            ) : (
+              !editing && (
+                <p className="text-[11px] gf-text-muted leading-relaxed">
+                  Se você informar o saldo que está no banco hoje e depois importar extratos de meses/dias anteriores, use a opção &quot;Manter / Definir saldo real final&quot; na importação para não somar duas vezes.
+                </p>
+              )
+            )}
           </div>
 
           <div>

@@ -116,6 +116,7 @@ interface FinanceDataContextValue {
   allCards: CreditCard[];
   allTransactions: Transaction[];
   allTransfers: Transfer[];
+  allInvoicePayments: InvoicePayment[];
   allRecurrences: Recurrence[];
   allBudgets: Budget[];
   allGoals: Goal[];
@@ -670,6 +671,7 @@ export function FinanceDataProvider({ children }: { children: React.ReactNode })
         allCards: rawCards,
         allTransactions: activeTransactionsAll,
         allTransfers: activeTransfersAll,
+        allInvoicePayments: activeInvoicePaymentsAll,
         allRecurrences: activeRecurrencesAll,
         allBudgets: rawBudgets,
         allGoals: rawGoals,

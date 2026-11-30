@@ -866,6 +866,10 @@ export async function importTransactionsBatch(
     cardClosingDay?: number;
     status: TransactionStatus;
     notes: string;
+  }>,
+  accountInitialBalanceUpdates?: Array<{
+    accountId: string;
+    initialBalanceCents: number;
   }>
 ): Promise<number> {
   if (items.length === 0) return 0;
@@ -873,8 +877,10 @@ export async function importTransactionsBatch(
 
   try {
     let importedCount = 0;
-    for (let i = 0; i < items.length; i += 400) {
-      const chunk = items.slice(i, i + 400);
+    const chunkSize = 390;
+    for (let i = 0; i < items.length; i += chunkSize) {
+      const chunk = items.slice(i, i + chunkSize);
+      const isLastChunk = i + chunkSize >= items.length;
       const batch = writeBatch(db);
       for (const item of chunk) {
         const txId = newId('tx');
@@ -907,6 +913,16 @@ export async function importTransactionsBatch(
         });
         importedCount += 1;
       }
+
+      if (isLastChunk && accountInitialBalanceUpdates && accountInitialBalanceUpdates.length > 0) {
+        for (const upd of accountInitialBalanceUpdates) {
+          batch.update(doc(db, 'users', userId, 'accounts', upd.accountId), {
+            initialBalanceCents: clampInt(upd.initialBalanceCents, -MAX_SAFE_CENTS, MAX_SAFE_CENTS),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
       await batch.commit();
     }
     return importedCount;

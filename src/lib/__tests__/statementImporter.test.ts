@@ -684,6 +684,67 @@ describe('statementImporter — PII Sanitization & Parsing', () => {
       amountCents: 9500,
     });
   });
+
+  it('extracts detectedClosingBalanceCents from OFX, CSV (asc/desc), and PDF/text without importing balance lines', () => {
+    const ofx = `
+      <OFX>
+        <BANKMSGSRSV1>
+          <STMTTRNRS>
+            <STMTRS>
+              <BANKTRANLIST>
+                <STMTTRN>
+                  <TRNTYPE>CREDIT
+                  <DTPOSTED>20261110
+                  <TRNAMT>1000.00
+                  <MEMO>Pix recebido
+                </STMTTRN>
+              </BANKTRANLIST>
+              <LEDGERBAL>
+                <BALAMT>4593.58
+              </LEDGERBAL>
+            </STMTRS>
+          </STMTTRNRS>
+        </BANKMSGSRSV1>
+      </OFX>
+    `;
+    const ofxRes = parseStatementText(ofx, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'extrato.ofx',
+    });
+    expect(ofxRes.detectedClosingBalanceCents).toBe(459358);
+    expect(ofxRes.items).toHaveLength(1);
+
+    // Reverse-chronological CSV (latest date first)
+    const descCsv = [
+      'Data;Historico;Valor;Saldo',
+      '30/11/2026;Compra Mercado;-100,00;4.593,58',
+      '05/11/2026;Salario;3.000,00;4.693,58',
+    ].join('\n');
+    const descCsvRes = parseStatementText(descCsv, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'extrato.csv',
+    });
+    expect(descCsvRes.detectedClosingBalanceCents).toBe(459358);
+    expect(descCsvRes.items).toHaveLength(2);
+
+    // PDF / free-text with Saldo inicial (must be ignored) and Saldo final do período
+    const pdfText = [
+      '01 NOV 2026 a 30 NOV 2026 VALORES EM R$',
+      'Saldo inicial 1.000,00',
+      'Saldo final do período 4.593,58',
+      '10 NOV 2026',
+      'Transferência recebida pelo Pix 3.593,58',
+    ].join('\n');
+    const pdfRes = parseStatementText(pdfText, {
+      mode: 'bank_statement',
+      categories: SAMPLE_CATEGORIES,
+      fileName: 'nubank.pdf',
+    });
+    expect(pdfRes.detectedClosingBalanceCents).toBe(459358);
+    expect(pdfRes.items).toHaveLength(1);
+  });
 });
 
 

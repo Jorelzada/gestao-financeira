@@ -5,9 +5,11 @@ import {
   buildCategoryBreakdown,
   buildRecurrenceDateStr,
   computeAccountBalanceCents,
+  computeAccountMovementsDeltaCents,
   computeCardInvoices,
   computeCardLimitBreakdown,
   computeCardUsedLimitCents,
+  computeInitialBalanceForTargetCurrentBalanceCents,
   computeInstallmentGroups,
   computeInvoiceMonth,
   computeMonthlySummary,
@@ -956,6 +958,104 @@ describe('financeMath — Profile Scoping (Personal, Business & Combined)', () =
     expect(filterByProfileScope(items, 'prof_business', profiles).map((i) => i.id)).toEqual([
       'business_tx',
     ]);
+  });
+
+  it('reconciles initialBalanceCents so importing a monthly statement preserves today real bank balance', () => {
+    const account: Account = {
+      id: 'acc_pj',
+      userId: 'u1',
+      profileId: 'prof_business',
+      name: 'Nubank Pessoa Jurídica',
+      institution: 'Nubank',
+      type: 'checking',
+      initialBalanceCents: 459358, // User typed R$ 4.593,58 sitting in the bank on 30/11/2026
+      color: '#2563EB',
+      archived: false,
+    };
+
+    const novStatementTxs: Transaction[] = [
+      {
+        id: 'imp_1',
+        userId: 'u1',
+        profileId: 'prof_business',
+        type: 'income',
+        description: 'Recebimento Pix',
+        amountCents: 600000, // +R$ 6.000,00
+        date: '2026-11-08',
+        categoryId: 'c_inc',
+        paymentMethod: 'account',
+        accountId: 'acc_pj',
+        cardId: '',
+        invoiceMonth: '',
+        status: 'paid',
+        installmentGroupId: '',
+        installmentNumber: 1,
+        totalInstallments: 1,
+        recurrenceId: '',
+        notes: 'Importado de extrato',
+      },
+      {
+        id: 'imp_2',
+        userId: 'u1',
+        profileId: 'prof_business',
+        type: 'expense',
+        description: 'Fornecedor',
+        amountCents: 350000, // -R$ 3.500,00
+        date: '2026-11-18',
+        categoryId: 'c_exp',
+        paymentMethod: 'account',
+        accountId: 'acc_pj',
+        cardId: '',
+        invoiceMonth: '',
+        status: 'paid',
+        installmentGroupId: '',
+        installmentNumber: 1,
+        totalInstallments: 1,
+        recurrenceId: '',
+        notes: 'Importado de extrato',
+      },
+      {
+        id: 'imp_pending',
+        userId: 'u1',
+        profileId: 'prof_business',
+        type: 'expense',
+        description: 'Boleto agendado',
+        amountCents: 50000, // pending does NOT affect settled account balance
+        date: '2026-11-30',
+        categoryId: 'c_exp',
+        paymentMethod: 'account',
+        accountId: 'acc_pj',
+        cardId: '',
+        invoiceMonth: '',
+        status: 'pending',
+        installmentGroupId: '',
+        installmentNumber: 1,
+        totalInstallments: 1,
+        recurrenceId: '',
+        notes: 'Importado de extrato',
+      },
+    ];
+
+    expect(computeAccountMovementsDeltaCents('acc_pj', novStatementTxs, [], [])).toBe(250000);
+
+    // Reconcile initial balance to preserve R$ 4.593,58 after importing November statement
+    const reconciledInitial = computeInitialBalanceForTargetCurrentBalanceCents(
+      459358,
+      'acc_pj',
+      novStatementTxs,
+      [],
+      []
+    );
+    expect(reconciledInitial).toBe(209358); // True closing balance on 31/10/2026
+
+    const updatedAccount: Account = { ...account, initialBalanceCents: reconciledInitial };
+    expect(computeAccountBalanceCents(updatedAccount, novStatementTxs, [], [])).toBe(459358);
+
+    // Monthly reports still accurately reflect November's full income and expenses
+    const summary = computeMonthlySummary('2026-11', novStatementTxs);
+    expect(summary.incomeCents).toBe(600000);
+    expect(summary.expenseCents).toBe(400000);
+    expect(summary.paidExpenseCents).toBe(350000);
   });
 });
 

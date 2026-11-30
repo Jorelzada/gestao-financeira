@@ -33,6 +33,7 @@ export interface StatementParseResult {
   items: ImportedTransactionCandidate[];
   redaction: RedactionSummary;
   ignoredBalanceLineCount: number;
+  detectedClosingBalanceCents?: number;
   warnings: string[];
 }
 
@@ -503,6 +504,67 @@ export function parseSignedAmountCents(raw: string): number | null {
   return parsed ? parsed.signedCents : null;
 }
 
+function parseSignedBalanceCentsAllowZero(raw: string): number | null {
+  let s = raw.replace(/[\u2212\u2013\u2014]/g, '-').trim();
+  if (!s) return null;
+
+  let negative = false;
+  if (s.startsWith('(') && s.endsWith(')')) {
+    negative = true;
+    s = s.slice(1, -1).trim();
+  }
+
+  const noCurrency = s.replace(/R\$|BRL/gi, '').trim();
+  if (!noCurrency) return null;
+  if (noCurrency.startsWith('(') && noCurrency.endsWith(')')) {
+    negative = true;
+  }
+
+  if (
+    /(?:^|[\s\d.,)])D$/i.test(noCurrency) ||
+    /\(-\)\s*$/.test(noCurrency) ||
+    /^-\s*/.test(noCurrency) ||
+    /-\s*$/.test(noCurrency)
+  ) {
+    negative = true;
+  }
+
+  const cleaned = noCurrency.replace(/[^\d.,]/g, '');
+  if (!cleaned || !/\d/.test(cleaned)) return null;
+
+  let normalized = cleaned;
+  if (cleaned.includes(',') && cleaned.includes('.')) {
+    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+      normalized = cleaned.replace(/\./g, '').replace(',', '.');
+    } else {
+      normalized = cleaned.replace(/,/g, '');
+    }
+  } else if (cleaned.includes(',')) {
+    normalized = cleaned.replace(',', '.');
+  }
+
+  const num = Number.parseFloat(normalized);
+  if (!Number.isFinite(num)) return null;
+  const cents = Math.round(Math.abs(num) * 100);
+  if (cents === 0) return 0;
+  return negative ? -cents : cents;
+}
+
+function pickLatestClosingBalanceCents(
+  samples: Array<{ date: string; balanceCents: number }>
+): number | null {
+  if (samples.length === 0) return null;
+  const isDescending = samples[0].date > samples[samples.length - 1].date;
+  let best = samples[0];
+  for (let i = 1; i < samples.length; i++) {
+    const s = samples[i];
+    if (s.date > best.date || (!isDescending && s.date === best.date)) {
+      best = s;
+    }
+  }
+  return best.balanceCents;
+}
+
 const KEYWORD_CATEGORY_MAP: Array<{ keywords: string[]; categoryHints: string[] }> = [
   {
     keywords: [
@@ -914,7 +976,11 @@ function parseOFXDrafts(
   rawText: string,
   redaction: RedactionSummary,
   extraHolderName?: string
-): { drafts: DraftCandidate[]; ignoredBalanceLineCount: number } {
+): {
+  drafts: DraftCandidate[];
+  ignoredBalanceLineCount: number;
+  detectedClosingBalanceCents: number | null;
+} {
   const sensitiveTagPattern =
     /<(BANKID|BRANCHID|ACCTID|CARDID|USERID|FID|ORG|ROUTINGNUM|SSN|TAXID)>[^<\n\r]*(?:<\/\1>)?/gi;
   const sanitizedOfx = rawText.replace(sensitiveTagPattern, () => {
@@ -922,6 +988,14 @@ function parseOFXDrafts(
     redaction.totalRemoved += 1;
     return '';
   });
+
+  let detectedClosingBalanceCents: number | null = null;
+  const balMatch =
+    sanitizedOfx.match(/<LEDGERBAL>[\s\S]*?<BALAMT>([^<\r\n]+)/i) ||
+    sanitizedOfx.match(/<AVAILBAL>[\s\S]*?<BALAMT>([^<\r\n]+)/i);
+  if (balMatch) {
+    detectedClosingBalanceCents = parseSignedBalanceCentsAllowZero(balMatch[1]);
+  }
 
   const blocks = sanitizedOfx.split(/<STMTTRN>/i).slice(1);
   const drafts: DraftCandidate[] = [];
@@ -983,7 +1057,7 @@ function parseOFXDrafts(
     });
   });
 
-  return { drafts, ignoredBalanceLineCount };
+  return { drafts, ignoredBalanceLineCount, detectedClosingBalanceCents };
 }
 
 function splitDelimitedRow(line: string, delimiter: string): string[] {
@@ -1028,8 +1102,11 @@ const SENSITIVE_CSV_COLUMN_PATTERN =
 function parseCSVDrafts(cleanLines: string[]): {
   drafts: DraftCandidate[];
   ignoredBalanceLineCount: number;
+  detectedClosingBalanceCents: number | null;
 } {
-  if (cleanLines.length === 0) return { drafts: [], ignoredBalanceLineCount: 0 };
+  if (cleanLines.length === 0) {
+    return { drafts: [], ignoredBalanceLineCount: 0, detectedClosingBalanceCents: null };
+  }
   const delimiter = detectCSVDelimiter(cleanLines);
 
   let headerIdx = -1;
@@ -1114,6 +1191,8 @@ function parseCSVDrafts(cleanLines: string[]): {
   const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
   const drafts: DraftCandidate[] = [];
   let ignoredBalanceLineCount = 0;
+  let explicitClosingBalanceCents: number | null = null;
+  const datedBalanceSamples: Array<{ date: string; balanceCents: number }> = [];
 
   for (let i = startRow; i < cleanLines.length; i++) {
     const cols = splitDelimitedRow(cleanLines[i], delimiter);
@@ -1254,16 +1333,51 @@ function parseCSVDrafts(cleanLines: string[]): {
         .trim();
     }
 
+    let rowBalanceCents: number | null = null;
+    if (balanceCols.size > 0) {
+      for (const bIdx of balanceCols) {
+        const parsedBal = parseSignedBalanceCentsAllowZero(cols[bIdx] ?? '');
+        if (parsedBal !== null) {
+          rowBalanceCents = parsedBal;
+        }
+      }
+    }
+
     if (isNonMovementBalanceOrSummaryLine(desc, cleanLines[i])) {
       ignoredBalanceLineCount += 1;
+      const normRow = normalizeForMatch(`${desc} ${cleanLines[i]}`);
+      const isOpeningOrBlocked =
+        /\b(?:saldo\s+(?:inicial|anterior|de\s+abertura|bloqueado|devedor|rotativo|parcelado|a\s+vencer|futuro)|limite)\b/i.test(
+          normRow
+        );
+      if (!isOpeningOrBlocked) {
+        const balVal =
+          rowBalanceCents ??
+          parseSignedBalanceCentsAllowZero(
+            (amountCol >= 0 ? cols[amountCol] : '') || cols[cols.length - 1] || ''
+          );
+        if (balVal !== null) {
+          if (/\bsaldo\s+(?:final(?:\s+do\s+periodo)?|atual|disponivel|em\s+conta|consolidado)\b/i.test(normRow)) {
+            explicitClosingBalanceCents = balVal;
+          } else if (date && /\bsaldo\s+(?:do\s+)?dia\b/i.test(normRow)) {
+            datedBalanceSamples.push({ date, balanceCents: balVal });
+          }
+        }
+      }
       continue;
     }
 
     if (!date || signedCents === null) continue;
+    if (rowBalanceCents !== null) {
+      datedBalanceSamples.push({ date, balanceCents: rowBalanceCents });
+    }
     drafts.push({ date, description: desc, signedCents, signConfidence });
   }
 
-  return { drafts, ignoredBalanceLineCount };
+  const detectedClosingBalanceCents =
+    explicitClosingBalanceCents ?? pickLatestClosingBalanceCents(datedBalanceSamples);
+
+  return { drafts, ignoredBalanceLineCount, detectedClosingBalanceCents };
 }
 
 const DATE_TOKEN_SRC =
@@ -1323,9 +1437,12 @@ function cleanMerchantDetailText(text: string): string {
 function parseFreeTextDrafts(cleanLines: SanitizedLine[]): {
   drafts: DraftCandidate[];
   ignoredBalanceLineCount: number;
+  detectedClosingBalanceCents: number | null;
 } {
   const drafts: DraftCandidate[] = [];
   let ignoredBalanceLineCount = 0;
+  let explicitClosingBalanceCents: number | null = null;
+  const datedDailyBalances: Array<{ date: string; balanceCents: number }> = [];
   const fallbackYear = Number.parseInt(getTodayDateStr().slice(0, 4), 10);
 
   let detectedYear = fallbackYear;
@@ -1407,8 +1524,31 @@ function parseFreeTextDrafts(cleanLines: SanitizedLine[]): {
 
     // Ignore daily/document balance & summary lines (counting those that carry monetary figures)
     if (isNonMovementBalanceOrSummaryLine(cleanBody, line)) {
-      if (/(?:R\$\s*)?\d[\d.]*,\d{2}|\b\d+\.\d{2}\b/.test(line)) {
+      const trailingAmtMatch = line.match(new RegExp(`(${AMOUNT_TOKEN_SRC})\\s*$`, 'i'));
+      if (trailingAmtMatch) {
         ignoredBalanceLineCount += 1;
+        const normBal = normalizeForMatch(cleanBody || line);
+        const isOpeningOrCreditLimit =
+          /\b(?:saldo\s+(?:inicial|anterior|de\s+abertura|bloqueado|devedor|rotativo|parcelado|a\s+vencer|futuro)|limite)\b/i.test(
+            normBal
+          );
+        if (!isOpeningOrCreditLimit) {
+          const balVal = parseSignedBalanceCentsAllowZero(trailingAmtMatch[1]);
+          if (balVal !== null) {
+            if (
+              /\bsaldo\s+(?:final(?:\s+do\s+periodo)?|atual|disponivel|em\s+conta|consolidado)\b/i.test(
+                normBal
+              )
+            ) {
+              explicitClosingBalanceCents = balVal;
+            } else if (
+              effectiveDate &&
+              /\bsaldo(?:\s+(?:do\s+)?dia|\s+em\s+\d)/i.test(normBal)
+            ) {
+              datedDailyBalances.push({ date: effectiveDate, balanceCents: balVal });
+            }
+          }
+        }
       }
       clearPending();
       lastDraft = null;
@@ -1540,7 +1680,10 @@ function parseFreeTextDrafts(cleanLines: SanitizedLine[]): {
     }
   }
 
-  return { drafts, ignoredBalanceLineCount };
+  const detectedClosingBalanceCents =
+    explicitClosingBalanceCents ?? pickLatestClosingBalanceCents(datedDailyBalances);
+
+  return { drafts, ignoredBalanceLineCount, detectedClosingBalanceCents };
 }
 
 async function extractTextFromPDF(file: File): Promise<string> {
@@ -1655,6 +1798,7 @@ export function parseStatementText(
   let detectedFormat: StatementParseResult['detectedFormat'] = 'text';
   let drafts: DraftCandidate[] = [];
   let ignoredBalanceLineCount = 0;
+  let detectedClosingBalanceCents: number | null = null;
 
   const looksLikeOFX =
     lowerName.endsWith('.ofx') ||
@@ -1666,6 +1810,7 @@ export function parseStatementText(
     const ofxRes = parseOFXDrafts(rawText, redaction, options.holderNameToStrip);
     drafts = ofxRes.drafts;
     ignoredBalanceLineCount = ofxRes.ignoredBalanceLineCount;
+    detectedClosingBalanceCents = ofxRes.detectedClosingBalanceCents;
   } else {
     const sanitizedLines = preprocessAndSanitizeLines(
       rawText,
@@ -1686,6 +1831,7 @@ export function parseStatementText(
       const csvRes = parseCSVDrafts(plainLines);
       drafts = csvRes.drafts;
       ignoredBalanceLineCount = csvRes.ignoredBalanceLineCount;
+      detectedClosingBalanceCents = csvRes.detectedClosingBalanceCents;
       if (drafts.length === 0) {
         const textRes = parseFreeTextDrafts(sanitizedLines);
         drafts = textRes.drafts;
@@ -1693,12 +1839,15 @@ export function parseStatementText(
           ignoredBalanceLineCount,
           textRes.ignoredBalanceLineCount
         );
+        detectedClosingBalanceCents =
+          detectedClosingBalanceCents ?? textRes.detectedClosingBalanceCents;
       }
     } else {
       detectedFormat = isPdfFile ? 'pdf' : 'text';
       const textRes = parseFreeTextDrafts(sanitizedLines);
       drafts = textRes.drafts;
       ignoredBalanceLineCount = textRes.ignoredBalanceLineCount;
+      detectedClosingBalanceCents = textRes.detectedClosingBalanceCents;
       if (drafts.length === 0) {
         const csvRes = parseCSVDrafts(plainLines);
         drafts = csvRes.drafts;
@@ -1706,6 +1855,8 @@ export function parseStatementText(
           ignoredBalanceLineCount,
           csvRes.ignoredBalanceLineCount
         );
+        detectedClosingBalanceCents =
+          detectedClosingBalanceCents ?? csvRes.detectedClosingBalanceCents;
       }
     }
   }
@@ -1733,6 +1884,7 @@ export function parseStatementText(
     items,
     redaction,
     ignoredBalanceLineCount,
+    ...(detectedClosingBalanceCents !== null ? { detectedClosingBalanceCents } : {}),
     warnings,
   };
 }
