@@ -37,6 +37,7 @@ import type {
   CreditCard,
   Debt,
   Goal,
+  InvoicePayment,
   PaymentMethod,
   ProfileKind,
   Recurrence,
@@ -1108,7 +1109,7 @@ export async function deleteTransfer(userId: string, transferId: string): Promis
   }
 }
 
-// --- Credit Card Invoice Payments ---
+// --- Credit Card Invoice Payments & Management ---
 export async function payCardInvoice(
   userId: string,
   invoice: CardInvoiceSummary,
@@ -1118,28 +1119,37 @@ export async function payCardInvoice(
   const paymentId = `${invoice.cardId}__${invoice.invoiceMonth}`;
   const path = `users/${userId}/invoicePayments/${paymentId}`;
   try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'users', userId, 'invoicePayments', paymentId), {
+    const unpaidTxs = invoice.transactions.filter((tx) => tx.status !== 'paid');
+    const firstBatch = writeBatch(db);
+    firstBatch.set(doc(db, 'users', userId, 'invoicePayments', paymentId), {
       userId,
       cardId: invoice.cardId,
       accountId,
       invoiceMonth: invoice.invoiceMonth,
-      amountCents: Math.max(1, invoice.totalCents),
+      amountCents: clampInt(Math.max(1, invoice.totalCents), 1, MAX_SAFE_CENTS),
       paidDate,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
 
-    for (const tx of invoice.transactions) {
-      if (tx.status !== 'paid') {
+    for (const tx of unpaidTxs.slice(0, 390)) {
+      firstBatch.update(doc(db, 'users', userId, 'transactions', tx.id), {
+        status: 'paid',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await firstBatch.commit();
+
+    for (let i = 390; i < unpaidTxs.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const tx of unpaidTxs.slice(i, i + 400)) {
         batch.update(doc(db, 'users', userId, 'transactions', tx.id), {
           status: 'paid',
           updatedAt: serverTimestamp(),
         });
       }
+      await batch.commit();
     }
-
-    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -1152,17 +1162,253 @@ export async function revertInvoicePayment(
   if (!invoice.payment) return;
   const path = `users/${userId}/invoicePayments/${invoice.payment.id}`;
   try {
-    const batch = writeBatch(db);
-    batch.delete(doc(db, 'users', userId, 'invoicePayments', invoice.payment.id));
-    for (const tx of invoice.transactions) {
-      if (tx.status === 'paid') {
+    const paidTxs = invoice.transactions.filter((tx) => tx.status === 'paid');
+    const firstBatch = writeBatch(db);
+    firstBatch.delete(doc(db, 'users', userId, 'invoicePayments', invoice.payment.id));
+    for (const tx of paidTxs.slice(0, 390)) {
+      firstBatch.update(doc(db, 'users', userId, 'transactions', tx.id), {
+        status: 'pending',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await firstBatch.commit();
+
+    for (let i = 390; i < paidTxs.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const tx of paidTxs.slice(i, i + 400)) {
         batch.update(doc(db, 'users', userId, 'transactions', tx.id), {
           status: 'pending',
           updatedAt: serverTimestamp(),
         });
       }
+      await batch.commit();
     }
-    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function syncPaidInvoicePayment(
+  userId: string,
+  payment: InvoicePayment,
+  newAmountCents: number
+): Promise<void> {
+  const paymentRef = doc(db, 'users', userId, 'invoicePayments', payment.id);
+  const path = `users/${userId}/invoicePayments/${payment.id}`;
+  try {
+    // invoicePayments documents forbid update in firestore.rules, so delete then recreate
+    await deleteDoc(paymentRef);
+    if (newAmountCents > 0) {
+      await setDoc(paymentRef, {
+        userId,
+        cardId: payment.cardId,
+        accountId: payment.accountId,
+        invoiceMonth: payment.invoiceMonth,
+        amountCents: clampInt(newAmountCents, 1, MAX_SAFE_CENTS),
+        paidDate: payment.paidDate,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function updateCardInvoice(
+  userId: string,
+  invoice: CardInvoiceSummary,
+  input: {
+    targetCardId: string;
+    targetProfileId: string;
+    targetInvoiceMonth: string;
+    paymentAccountId?: string;
+    paymentDate?: string;
+    targetExistingUnpaidCents?: number;
+    targetExistingUnpaidTxIds?: string[];
+  }
+): Promise<void> {
+  if (!/^\d{4}-\d{2}$/.test(input.targetInvoiceMonth)) {
+    throw new Error('Mês da fatura inválido.');
+  }
+  if (!input.targetCardId) {
+    throw new Error('Selecione um cartão de crédito válido.');
+  }
+
+  const path = `users/${userId}/transactions`;
+  const targetProfileId = safeProfileId(input.targetProfileId);
+  const movedInvoice =
+    input.targetCardId !== invoice.cardId || input.targetInvoiceMonth !== invoice.invoiceMonth;
+
+  try {
+    // 1. Update cardId, invoiceMonth, and profileId on all transactions in this invoice
+    const txsToUpdate = invoice.transactions.filter(
+      (tx) =>
+        movedInvoice ||
+        tx.profileId !== targetProfileId
+    );
+    for (let i = 0; i < txsToUpdate.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const tx of txsToUpdate.slice(i, i + 400)) {
+        batch.update(doc(db, 'users', userId, 'transactions', tx.id), {
+          profileId: targetProfileId,
+          cardId: input.targetCardId,
+          invoiceMonth: input.targetInvoiceMonth,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+
+    // 2. Keep invoicePayments synchronized if the invoice is paid
+    if (invoice.payment) {
+      const oldPayment = invoice.payment;
+      const oldPaymentRef = doc(db, 'users', userId, 'invoicePayments', oldPayment.id);
+      const newPaymentId = `${input.targetCardId}__${input.targetInvoiceMonth}`;
+      const newPaymentRef = doc(db, 'users', userId, 'invoicePayments', newPaymentId);
+      const nextAccountId = input.paymentAccountId || oldPayment.accountId;
+      const nextPaidDate =
+        input.paymentDate && /^\d{4}-\d{2}-\d{2}$/.test(input.paymentDate)
+          ? input.paymentDate
+          : oldPayment.paidDate;
+
+      if (newPaymentId === oldPayment.id) {
+        const paymentChanged =
+          nextAccountId !== oldPayment.accountId ||
+          nextPaidDate !== oldPayment.paidDate ||
+          oldPayment.amountCents !== Math.max(1, invoice.totalCents);
+        if (paymentChanged) {
+          await deleteDoc(oldPaymentRef);
+          if (invoice.totalCents > 0) {
+            await setDoc(newPaymentRef, {
+              userId,
+              cardId: input.targetCardId,
+              accountId: nextAccountId,
+              invoiceMonth: input.targetInvoiceMonth,
+              amountCents: clampInt(invoice.totalCents, 1, MAX_SAFE_CENTS),
+              paidDate: nextPaidDate,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+      } else {
+        const existingTargetSnap = await getDoc(newPaymentRef);
+        await deleteDoc(oldPaymentRef);
+
+        let mergedAmountCents = invoice.totalCents;
+        if (existingTargetSnap.exists()) {
+          const existingAmount = Number(existingTargetSnap.data().amountCents) || 0;
+          mergedAmountCents = existingAmount + invoice.totalCents;
+          await deleteDoc(newPaymentRef);
+        } else if (input.targetExistingUnpaidCents && input.targetExistingUnpaidCents > 0) {
+          mergedAmountCents = invoice.totalCents + input.targetExistingUnpaidCents;
+        }
+
+        if (mergedAmountCents > 0) {
+          await setDoc(newPaymentRef, {
+            userId,
+            cardId: input.targetCardId,
+            accountId: nextAccountId,
+            invoiceMonth: input.targetInvoiceMonth,
+            amountCents: clampInt(mergedAmountCents, 1, MAX_SAFE_CENTS),
+            paidDate: nextPaidDate,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        // If merged into a target invoice with unpaid transactions, mark them paid too
+        if (
+          !existingTargetSnap.exists() &&
+          input.targetExistingUnpaidTxIds &&
+          input.targetExistingUnpaidTxIds.length > 0
+        ) {
+          for (let i = 0; i < input.targetExistingUnpaidTxIds.length; i += 400) {
+            const batch = writeBatch(db);
+            for (const txId of input.targetExistingUnpaidTxIds.slice(i, i + 400)) {
+              batch.update(doc(db, 'users', userId, 'transactions', txId), {
+                status: 'paid',
+                updatedAt: serverTimestamp(),
+              });
+            }
+            await batch.commit();
+          }
+        }
+      }
+    } else if (movedInvoice) {
+      // Unpaid invoice moved into an already-paid target invoice -> sync target payment & mark moved txs paid
+      const targetPaymentId = `${input.targetCardId}__${input.targetInvoiceMonth}`;
+      const targetPaymentRef = doc(db, 'users', userId, 'invoicePayments', targetPaymentId);
+      const existingTargetSnap = await getDoc(targetPaymentRef);
+      if (existingTargetSnap.exists()) {
+        const data = existingTargetSnap.data();
+        const existingAmount = Number(data.amountCents) || 0;
+        const mergedAmountCents = existingAmount + invoice.totalCents;
+        await deleteDoc(targetPaymentRef);
+        if (mergedAmountCents > 0) {
+          await setDoc(targetPaymentRef, {
+            userId,
+            cardId: input.targetCardId,
+            accountId: String(data.accountId || ''),
+            invoiceMonth: input.targetInvoiceMonth,
+            amountCents: clampInt(mergedAmountCents, 1, MAX_SAFE_CENTS),
+            paidDate: String(data.paidDate || getTodayDateStr()),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        for (let i = 0; i < invoice.transactions.length; i += 400) {
+          const batch = writeBatch(db);
+          for (const tx of invoice.transactions.slice(i, i + 400)) {
+            if (tx.status !== 'paid') {
+              batch.update(doc(db, 'users', userId, 'transactions', tx.id), {
+                status: 'paid',
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
+          await batch.commit();
+        }
+      }
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCardInvoice(
+  userId: string,
+  invoice: CardInvoiceSummary
+): Promise<void> {
+  const path = `users/${userId}/transactions`;
+  try {
+    const refs: DocumentReference[] = invoice.transactions.map((tx) =>
+      doc(db, 'users', userId, 'transactions', tx.id)
+    );
+    if (invoice.payment) {
+      refs.push(doc(db, 'users', userId, 'invoicePayments', invoice.payment.id));
+    }
+    await batchDeleteRefs(refs);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteInvoiceTransaction(
+  userId: string,
+  invoice: CardInvoiceSummary,
+  tx: Transaction
+): Promise<void> {
+  const path = `users/${userId}/transactions/${tx.id}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'transactions', tx.id));
+    if (invoice.payment) {
+      const remainingTotal = invoice.transactions
+        .filter((item) => item.id !== tx.id)
+        .reduce((sum, item) => sum + item.amountCents, 0);
+      await syncPaidInvoicePayment(userId, invoice.payment, remainingTotal);
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }

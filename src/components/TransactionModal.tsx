@@ -33,6 +33,8 @@ export interface SavedTransactionInfo {
   paymentMethod: PaymentMethod;
   profileId: string;
   description: string;
+  amountCents?: number;
+  cardId?: string;
 }
 
 interface TransactionModalProps {
@@ -464,6 +466,8 @@ export function TransactionModal({
         paymentMethod: finalMethod,
         profileId: finalProfileId,
         description: description.trim(),
+        amountCents: totalCents,
+        cardId: finalMethod === 'card' ? cardId : '',
       });
       onClose();
     } catch (err) {
