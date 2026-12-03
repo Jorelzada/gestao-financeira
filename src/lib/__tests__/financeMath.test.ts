@@ -17,8 +17,12 @@ import {
   filterActiveRecurrences,
   filterActiveTransactions,
   filterByProfileScope,
+  formatMonthLabel,
+  formatShortMonth,
   generateTransactionsCSV,
   getDateForInvoiceMonth,
+  getDaysInMonth,
+  getEffectiveDayOfMonth,
   getTransactionMonthKey,
   parseBRLToCents,
   resolveEntityProfileId,
@@ -1057,5 +1061,80 @@ describe('financeMath — Profile Scoping (Personal, Business & Combined)', () =
     expect(summary.expenseCents).toBe(400000);
     expect(summary.paidExpenseCents).toBe(350000);
   });
+
+  it('handles full 1..31 calendar day range across 28, 29 (leap), 30, and 31-day months', () => {
+    // Exact month lengths
+    expect(getDaysInMonth('2026-01')).toBe(31);
+    expect(getDaysInMonth('2026-02')).toBe(28);
+    expect(getDaysInMonth('2024-02')).toBe(29);
+    expect(getDaysInMonth('2028-02')).toBe(29);
+    expect(getDaysInMonth('2026-04')).toBe(30);
+    expect(getDaysInMonth('2026-11')).toBe(30);
+    expect(getDaysInMonth('2026-12')).toBe(31);
+
+    // Effective day clamping for days 29, 30, 31
+    expect(getEffectiveDayOfMonth('2026-01', 31)).toBe(31);
+    expect(getEffectiveDayOfMonth('2026-02', 31)).toBe(28);
+    expect(getEffectiveDayOfMonth('2024-02', 31)).toBe(29);
+    expect(getEffectiveDayOfMonth('2024-02', 29)).toBe(29);
+    expect(getEffectiveDayOfMonth('2026-04', 31)).toBe(30);
+    expect(getEffectiveDayOfMonth('2026-12', 31)).toBe(31);
+
+    // Card closingDay = 31 rolls over on day 31 in 31-day months, day 30 in 30-day months, day 28/29 in Feb
+    expect(computeInvoiceMonth('2026-01-30', 31)).toBe('2026-01');
+    expect(computeInvoiceMonth('2026-01-31', 31)).toBe('2026-02');
+    expect(computeInvoiceMonth('2026-02-27', 31)).toBe('2026-02');
+    expect(computeInvoiceMonth('2026-02-28', 31)).toBe('2026-03');
+    expect(computeInvoiceMonth('2024-02-28', 29)).toBe('2024-02');
+    expect(computeInvoiceMonth('2024-02-29', 29)).toBe('2024-03');
+    expect(computeInvoiceMonth('2026-04-29', 30)).toBe('2026-04');
+    expect(computeInvoiceMonth('2026-04-30', 30)).toBe('2026-05');
+    expect(computeInvoiceMonth('2026-12-30', 31)).toBe('2026-12');
+    expect(computeInvoiceMonth('2026-12-31', 31)).toBe('2027-01');
+
+    // Invoice status closes properly on Feb 28 for a card with closingDay = 31
+    const card31: CreditCard = {
+      id: 'card_31',
+      userId: 'u1',
+      name: 'Cartão 31',
+      brand: 'Visa',
+      limitCents: 500000,
+      closingDay: 31,
+      dueDay: 31,
+      color: '#2563EB',
+      archived: false,
+    };
+    const febTx: Transaction = {
+      id: 'tx_feb',
+      userId: 'u1',
+      type: 'expense',
+      description: 'Compra Fevereiro',
+      amountCents: 10000,
+      date: '2026-02-15',
+      categoryId: 'cat_1',
+      paymentMethod: 'card',
+      accountId: '',
+      cardId: 'card_31',
+      invoiceMonth: '2026-02',
+      status: 'pending',
+      installmentGroupId: '',
+      installmentNumber: 1,
+      totalInstallments: 1,
+      recurrenceId: '',
+      notes: '',
+    };
+    const invBeforeClose = computeCardInvoices([card31], [febTx], [], '2026-02-27');
+    expect(invBeforeClose[0].status).toBe('open');
+    const invOnClose = computeCardInvoices([card31], [febTx], [], '2026-02-28');
+    expect(invOnClose[0].status).toBe('closed');
+
+    // Defensive handling against empty/malformed inputs never throws RangeError
+    expect(formatMonthLabel('')).toBe('');
+    expect(formatShortMonth('')).toBe('');
+    expect(shiftMonth('', 1)).toMatch(/^\d{4}-\d{2}$/);
+    expect(addMonthsToDate('', 1)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(buildRecurrenceDateStr('', 31)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
 });
+
 

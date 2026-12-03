@@ -46,7 +46,13 @@ export function DebtsPage() {
   const [remainingText, setRemainingText] = useState('');
   const [monthlyText, setMonthlyText] = useState('');
   const [interestRate, setInterestRate] = useState('0');
-  const [dueDay, setDueDay] = useState(10);
+  const [dueDayText, setDueDayText] = useState('10');
+
+  const parseDueDay = (raw: string, fallback = 10): number => {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(1, Math.min(31, parsed));
+  };
 
   const [payAmountText, setPayAmountText] = useState('');
   const [createTx, setCreateTx] = useState(true);
@@ -63,7 +69,7 @@ export function DebtsPage() {
     setRemainingText('');
     setMonthlyText('');
     setInterestRate('0');
-    setDueDay(10);
+    setDueDayText('10');
     setModalOpen(true);
   };
 
@@ -76,7 +82,7 @@ export function DebtsPage() {
     setRemainingText(formatCentsToInput(d.remainingCents));
     setMonthlyText(formatCentsToInput(d.monthlyPaymentCents));
     setInterestRate(String(d.interestRatePercent));
-    setDueDay(d.dueDay);
+    setDueDayText(String(d.dueDay));
     setModalOpen(true);
   };
 
@@ -118,7 +124,7 @@ export function DebtsPage() {
         remainingCents,
         monthlyPaymentCents,
         interestRatePercent: Math.max(0, Math.min(100, Number.parseFloat(interestRate) || 0)),
-        dueDay,
+        dueDay: parseDueDay(dueDayText, 10),
       };
       if (editing) {
         await updateDebt(user.uid, editing, payload);
@@ -401,18 +407,26 @@ export function DebtsPage() {
             </div>
             <div>
               <label className="block text-xs font-medium gf-text-muted mb-1">
-                Dia de Vencimento (1-28)
+                Dia de Vencimento (1-31)
               </label>
               <input
                 type="number"
                 min={1}
-                max={28}
-                value={dueDay}
-                onChange={(e) => setDueDay(Math.max(1, Math.min(28, Number(e.target.value) || 1)))}
+                max={31}
+                required
+                value={dueDayText}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
+                  setDueDayText(digits);
+                }}
+                onBlur={() => setDueDayText(String(parseDueDay(dueDayText, 10)))}
                 className="gf-input w-full px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
+          <p className="text-[11px] gf-text-muted">
+            Em meses com menos de 31 dias, vencimentos nos dias 29, 30 ou 31 consideram o último dia do mês.
+          </p>
 
           <div className="pt-3 flex justify-end gap-3 border-t gf-border-base">
             <button

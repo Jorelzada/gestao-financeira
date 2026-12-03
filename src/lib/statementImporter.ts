@@ -367,16 +367,45 @@ export function parseFlexibleDate(raw: string, fallbackYear?: number): string | 
     .trim();
   const currentYear = fallbackYear ?? Number.parseInt(getTodayDateStr().slice(0, 4), 10);
 
+  const isValidCalendarDate = (yearNum: number, monthNum: number, dayNum: number): boolean => {
+    if (
+      !Number.isInteger(yearNum) ||
+      !Number.isInteger(monthNum) ||
+      !Number.isInteger(dayNum) ||
+      yearNum < 1900 ||
+      yearNum > 2100 ||
+      monthNum < 1 ||
+      monthNum > 12 ||
+      dayNum < 1
+    ) {
+      return false;
+    }
+    const maxDay = new Date(yearNum, monthNum, 0).getDate();
+    return dayNum <= maxDay;
+  };
+
   // YYYY-MM-DD
   const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (isoMatch) {
-    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+    const yNum = Number(isoMatch[1]);
+    const mNum = Number(isoMatch[2]);
+    const dNum = Number(isoMatch[3]);
+    if (isValidCalendarDate(yNum, mNum, dNum)) {
+      return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+    }
+    return null;
   }
 
   // OFX YYYYMMDD...
   const ofxMatch = s.match(/^(\d{4})(\d{2})(\d{2})/);
   if (ofxMatch) {
-    return `${ofxMatch[1]}-${ofxMatch[2]}-${ofxMatch[3]}`;
+    const yNum = Number(ofxMatch[1]);
+    const mNum = Number(ofxMatch[2]);
+    const dNum = Number(ofxMatch[3]);
+    if (isValidCalendarDate(yNum, mNum, dNum)) {
+      return `${ofxMatch[1]}-${ofxMatch[2]}-${ofxMatch[3]}`;
+    }
+    return null;
   }
 
   // DD/MM/YYYY, DD-MM-YYYY, or DD.MM.YYYY
@@ -388,9 +417,10 @@ export function parseFlexibleDate(raw: string, fallbackYear?: number): string | 
     if (year.length === 2) {
       year = `20${year}`;
     }
+    const yNum = Number(year);
     const mNum = Number(month);
     const dNum = Number(day);
-    if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+    if (isValidCalendarDate(yNum, mNum, dNum)) {
       return `${year}-${month}-${day}`;
     }
   }
@@ -402,7 +432,7 @@ export function parseFlexibleDate(raw: string, fallbackYear?: number): string | 
     const month = brShort[2].padStart(2, '0');
     const mNum = Number(month);
     const dNum = Number(day);
-    if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+    if (isValidCalendarDate(currentYear, mNum, dNum)) {
       return `${currentYear}-${month}-${day}`;
     }
   }
@@ -416,17 +446,15 @@ export function parseFlexibleDate(raw: string, fallbackYear?: number): string | 
   );
   if (textMonth) {
     const dayNum = Number(textMonth[1]);
-    if (dayNum >= 1 && dayNum <= 31) {
+    const monthKey = textMonth[2]
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const month = PT_MONTH_MAP[monthKey];
+    const year = textMonth[3] || String(currentYear);
+    if (month && isValidCalendarDate(Number(year), Number(month), dayNum)) {
       const day = textMonth[1].padStart(2, '0');
-      const monthKey = textMonth[2]
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-      const month = PT_MONTH_MAP[monthKey];
-      const year = textMonth[3] || String(currentYear);
-      if (month) {
-        return `${year}-${month}-${day}`;
-      }
+      return `${year}-${month}-${day}`;
     }
   }
 

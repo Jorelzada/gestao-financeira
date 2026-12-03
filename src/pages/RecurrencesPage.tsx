@@ -72,8 +72,16 @@ export function RecurrencesPage() {
   const [accountId, setAccountId] = useState('');
   const [cardId, setCardId] = useState('');
   const [startDate, setStartDate] = useState(getTodayDateStr());
-  const [dayOfMonth, setDayOfMonth] = useState(() => Number.parseInt(getTodayDateStr().slice(8, 10), 10) || 5);
+  const [dayOfMonthText, setDayOfMonthText] = useState(() =>
+    String(Number.parseInt(getTodayDateStr().slice(8, 10), 10) || 5)
+  );
   const [frequency, setFrequency] = useState<RecurrenceFrequency>('monthly');
+
+  const parseDayOfMonth = (raw: string, fallback = 5): number => {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(1, Math.min(31, parsed));
+  };
 
   const activeAccounts = useMemo(
     () =>
@@ -135,7 +143,7 @@ export function RecurrencesPage() {
     setAccountId(profAccs[0]?.id || '');
     setCardId(profCards[0]?.id || '');
     setStartDate(today);
-    setDayOfMonth(Number.parseInt(today.slice(8, 10), 10) || 5);
+    setDayOfMonthText(String(Number.parseInt(today.slice(8, 10), 10) || 5));
     setFrequency('monthly');
     setModalOpen(true);
   };
@@ -158,7 +166,7 @@ export function RecurrencesPage() {
     setAccountId(rec.accountId || profAccs[0]?.id || '');
     setCardId(rec.cardId || profCards[0]?.id || '');
     setStartDate(buildRecurrenceDateStr(activeMonth, rec.dayOfMonth));
-    setDayOfMonth(rec.dayOfMonth);
+    setDayOfMonthText(String(rec.dayOfMonth));
     setFrequency(rec.frequency);
     setModalOpen(true);
   };
@@ -181,7 +189,7 @@ export function RecurrencesPage() {
           paymentMethod,
           accountId: paymentMethod === 'account' ? accountId : '',
           cardId: paymentMethod === 'card' ? cardId : '',
-          dayOfMonth,
+          dayOfMonth: parseDayOfMonth(dayOfMonthText, editing.dayOfMonth),
           frequency,
           active: editing.active,
         });
@@ -250,10 +258,11 @@ export function RecurrencesPage() {
   };
 
   const todayStr = getTodayDateStr();
-  const previewBaseMonth = startDate.slice(0, 7);
+  const safePreviewStartDate = /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? startDate : todayStr;
+  const previewBaseMonth = safePreviewStartDate.slice(0, 7);
   const previewNextMonth = shiftMonth(previewBaseMonth, 1);
-  const previewBaseStatus = resolveRecurrenceTransactionStatus(startDate, todayStr);
-  const previewDay = Number.parseInt(startDate.slice(8, 10), 10) || 1;
+  const previewBaseStatus = resolveRecurrenceTransactionStatus(safePreviewStartDate, todayStr);
+  const previewDay = Number.parseInt(safePreviewStartDate.slice(8, 10), 10) || 1;
   const previewNextDate = buildRecurrenceDateStr(previewNextMonth, previewDay);
   const previewNextStatus = resolveRecurrenceTransactionStatus(previewNextDate, todayStr);
 
@@ -565,9 +574,13 @@ export function RecurrencesPage() {
                   min={1}
                   max={31}
                   required
-                  value={dayOfMonth}
-                  onChange={(e) =>
-                    setDayOfMonth(Math.max(1, Math.min(31, Number(e.target.value) || 1)))
+                  value={dayOfMonthText}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
+                    setDayOfMonthText(digits);
+                  }}
+                  onBlur={() =>
+                    setDayOfMonthText(String(parseDayOfMonth(dayOfMonthText, editing?.dayOfMonth ?? 5)))
                   }
                   className="gf-input w-full px-3 py-2 text-sm tabular-nums"
                 />
@@ -586,7 +599,7 @@ export function RecurrencesPage() {
                     setStartDate(next);
                     const parsedDay = Number.parseInt(next.slice(8, 10), 10);
                     if (Number.isFinite(parsedDay)) {
-                      setDayOfMonth(Math.max(1, Math.min(31, parsedDay)));
+                      setDayOfMonthText(String(Math.max(1, Math.min(31, parsedDay))));
                     }
                   }}
                   className="gf-input w-full px-3 py-2 text-sm tabular-nums"

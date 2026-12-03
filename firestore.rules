@@ -131,8 +131,8 @@ service cloud.firestore {
              data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
              data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 30 &&
              isSafeInt(data.limitCents, 0, 100000000000) &&
-             isSafeInt(data.closingDay, 1, 28) &&
-             isSafeInt(data.dueDay, 1, 28) &&
+             isSafeInt(data.closingDay, 1, 31) &&
+             isSafeInt(data.dueDay, 1, 31) &&
              isValidHexColor(data.color) &&
              data.archived is bool &&
              data.createdAt is timestamp &&
@@ -285,7 +285,7 @@ service cloud.firestore {
              isSafeInt(data.remainingCents, 0, 100000000000) &&
              isSafeInt(data.monthlyPaymentCents, 0, 100000000000) &&
              data.interestRatePercent is number && data.interestRatePercent >= 0 && data.interestRatePercent <= 100 &&
-             isSafeInt(data.dueDay, 1, 28) &&
+             isSafeInt(data.dueDay, 1, 31) &&
              data.status in ['active', 'paid'] &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;

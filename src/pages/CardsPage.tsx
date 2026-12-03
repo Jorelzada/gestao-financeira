@@ -55,9 +55,15 @@ export function CardsPage() {
   const [limitText, setLimitText] = useState('3000,00');
   const [initialSpendText, setInitialSpendText] = useState('0,00');
   const [initialAvailableText, setInitialAvailableText] = useState('3000,00');
-  const [closingDay, setClosingDay] = useState(10);
-  const [dueDay, setDueDay] = useState(17);
+  const [closingDayText, setClosingDayText] = useState('10');
+  const [dueDayText, setDueDayText] = useState('17');
   const [color, setColor] = useState('#0F172A');
+
+  const parseDayOfMonth = (raw: string, fallback: number): number => {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(1, Math.min(31, parsed));
+  };
 
   // Individual card spend & limit modal state
   const [spendCard, setSpendCard] = useState<CreditCard | null>(null);
@@ -97,8 +103,8 @@ export function CardsPage() {
     setLimitText('3000,00');
     setInitialSpendText('0,00');
     setInitialAvailableText('3000,00');
-    setClosingDay(10);
-    setDueDay(17);
+    setClosingDayText('10');
+    setDueDayText('17');
     setColor('#0F172A');
     setModalOpen(true);
   };
@@ -111,8 +117,8 @@ export function CardsPage() {
     setLimitText(formatCentsToInput(card.limitCents));
     setInitialSpendText('');
     setInitialAvailableText('');
-    setClosingDay(card.closingDay);
-    setDueDay(card.dueDay);
+    setClosingDayText(String(card.closingDay));
+    setDueDayText(String(card.dueDay));
     setColor(card.color);
     setModalOpen(true);
   };
@@ -160,6 +166,7 @@ export function CardsPage() {
   }, [spendCard, spendMonth, transactions, invoices]);
 
   const handleSpendMonthChange = (nextMonth: string) => {
+    if (!/^\d{4}-\d{2}$/.test(nextMonth)) return;
     setSpendMonth(nextMonth);
     setSpendError(null);
     if (!spendCard) return;
@@ -217,6 +224,8 @@ export function CardsPage() {
       const limitCents = Math.max(0, parseBRLToCents(limitText));
       const safeName = name.trim();
       const safeBrand = brand.trim() || 'Virtual';
+      const closingDay = parseDayOfMonth(closingDayText, 10);
+      const dueDay = parseDayOfMonth(dueDayText, 17);
       if (editing) {
         await updateCard(user.uid, editing.id, {
           profileId,
@@ -763,35 +772,52 @@ export function CardsPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium gf-text-muted mb-1">
-                Dia Fechamento (1-28)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={28}
-                required
-                value={closingDay}
-                onChange={(e) => setClosingDay(Math.max(1, Math.min(28, Number(e.target.value) || 1)))}
-                className="gf-input w-full px-3 py-2 text-sm tabular-nums"
-              />
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium gf-text-muted mb-1">
+                  Dia Fechamento (1-31)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  required
+                  value={closingDayText}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
+                    setClosingDayText(digits);
+                  }}
+                  onBlur={() =>
+                    setClosingDayText(String(parseDayOfMonth(closingDayText, 10)))
+                  }
+                  className="gf-input w-full px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium gf-text-muted mb-1">
+                  Dia Vencimento (1-31)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  required
+                  value={dueDayText}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
+                    setDueDayText(digits);
+                  }}
+                  onBlur={() =>
+                    setDueDayText(String(parseDayOfMonth(dueDayText, 17)))
+                  }
+                  className="gf-input w-full px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-medium gf-text-muted mb-1">
-                Dia Vencimento (1-28)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={28}
-                required
-                value={dueDay}
-                onChange={(e) => setDueDay(Math.max(1, Math.min(28, Number(e.target.value) || 1)))}
-                className="gf-input w-full px-3 py-2 text-sm tabular-nums"
-              />
-            </div>
+            <p className="text-[11px] gf-text-muted">
+              Em meses com menos dias (28, 29 ou 30), datas de fechamento/vencimento entre 29 e 31 são ajustadas automaticamente para o último dia do mês.
+            </p>
           </div>
 
           <ColorPickerField

@@ -91,19 +91,39 @@ export function getCurrentMonthKey(): string {
   return getTodayDateStr().slice(0, 7);
 }
 
+export function getDaysInMonth(monthKey: string): number {
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
+  if (!match) return 31;
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return 31;
+  }
+  return new Date(year, month, 0).getDate();
+}
+
+export function getEffectiveDayOfMonth(monthKey: string, dayOfMonth: number): number {
+  const lastDay = getDaysInMonth(monthKey);
+  const safeDay = Number.isFinite(dayOfMonth) ? Math.round(dayOfMonth) : 1;
+  return Math.max(1, Math.min(lastDay, safeDay));
+}
+
 export function shiftMonth(monthKey: string, delta: number): string {
-  const [yStr, mStr] = monthKey.split('-');
-  const year = Number.parseInt(yStr, 10);
-  const month = Number.parseInt(mStr, 10) - 1;
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
+  if (!match) return getCurrentMonthKey();
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10) - 1;
   const date = new Date(year, month + delta, 1);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
 export function formatMonthLabel(monthKey: string): string {
-  const [yStr, mStr] = monthKey.split('-');
-  const year = Number.parseInt(yStr, 10);
-  const month = Number.parseInt(mStr, 10) - 1;
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
+  if (!match) return monthKey || '';
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10) - 1;
   const date = new Date(year, month, 1);
+  if (Number.isNaN(date.getTime())) return monthKey;
   const label = new Intl.DateTimeFormat('pt-BR', {
     month: 'long',
     year: 'numeric',
@@ -112,10 +132,12 @@ export function formatMonthLabel(monthKey: string): string {
 }
 
 export function formatShortMonth(monthKey: string): string {
-  const [yStr, mStr] = monthKey.split('-');
-  const year = Number.parseInt(yStr, 10);
-  const month = Number.parseInt(mStr, 10) - 1;
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
+  if (!match) return monthKey || '';
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10) - 1;
   const date = new Date(year, month, 1);
+  if (Number.isNaN(date.getTime())) return monthKey;
   const label = new Intl.DateTimeFormat('pt-BR', {
     month: 'short',
     year: '2-digit',
@@ -130,10 +152,11 @@ export function formatDateBR(dateStr: string): string {
 }
 
 export function addMonthsToDate(dateStr: string, monthsToAdd: number): string {
-  const [yStr, mStr, dStr] = dateStr.split('-');
-  const year = Number.parseInt(yStr, 10);
-  const month = Number.parseInt(mStr, 10) - 1;
-  const day = Number.parseInt(dStr, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!match) return getTodayDateStr();
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10) - 1;
+  const day = Number.parseInt(match[3], 10);
 
   const targetMonthDate = new Date(year, month + monthsToAdd, 1);
   const lastDayOfTargetMonth = new Date(
@@ -141,19 +164,22 @@ export function addMonthsToDate(dateStr: string, monthsToAdd: number): string {
     targetMonthDate.getMonth() + 1,
     0
   ).getDate();
-  const clampedDay = Math.min(day, lastDayOfTargetMonth);
+  const clampedDay = Math.max(1, Math.min(day, lastDayOfTargetMonth));
 
   return `${targetMonthDate.getFullYear()}-${String(targetMonthDate.getMonth() + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
 }
 
 /**
  * Determines which invoice month (YYYY-MM) a card purchase belongs to.
- * Purchases made on or after closingDay roll over to the next month's invoice.
+ * Purchases made on or after closingDay (clamped to month length for days 29-31)
+ * roll over to the next month's invoice.
  */
 export function computeInvoiceMonth(purchaseDate: string, closingDay: number): string {
   const monthKey = purchaseDate.slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(monthKey)) return getCurrentMonthKey();
   const day = Number.parseInt(purchaseDate.slice(8, 10), 10);
-  if (Number.isFinite(day) && day >= closingDay) {
+  const effectiveClosingDay = getEffectiveDayOfMonth(monthKey, closingDay);
+  if (Number.isFinite(day) && day >= effectiveClosingDay) {
     return shiftMonth(monthKey, 1);
   }
   return monthKey;
@@ -258,12 +284,9 @@ export function filterActiveInvoicePayments(
  * Builds a valid YYYY-MM-DD date inside targetMonth, clamping dayOfMonth (1..31) to month length.
  */
 export function buildRecurrenceDateStr(targetMonth: string, dayOfMonth: number): string {
-  const [yStr, mStr] = targetMonth.split('-');
-  const year = Number.parseInt(yStr, 10);
-  const monthIndex = Number.parseInt(mStr, 10) - 1;
-  const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-  const clampedDay = Math.max(1, Math.min(lastDay, Math.round(dayOfMonth)));
-  return `${targetMonth}-${String(clampedDay).padStart(2, '0')}`;
+  const safeMonth = /^\d{4}-\d{2}$/.test(targetMonth) ? targetMonth : getCurrentMonthKey();
+  const clampedDay = getEffectiveDayOfMonth(safeMonth, dayOfMonth);
+  return `${safeMonth}-${String(clampedDay).padStart(2, '0')}`;
 }
 
 /**
@@ -462,12 +485,13 @@ export function computeCardInvoices(
     const totalCents = items.reduce((sum, item) => sum + item.amountCents, 0);
     const payment = paymentMap.get(key) ?? null;
 
+    const effectiveCurrentClosingDay = getEffectiveDayOfMonth(currentMonth, card.closingDay);
     let status: 'paid' | 'closed' | 'open' = 'open';
     if (payment && payment.amountCents >= totalCents) {
       status = 'paid';
     } else if (
       invoiceMonth < currentMonth ||
-      (invoiceMonth === currentMonth && currentDay >= card.closingDay)
+      (invoiceMonth === currentMonth && currentDay >= effectiveCurrentClosingDay)
     ) {
       status = 'closed';
     }

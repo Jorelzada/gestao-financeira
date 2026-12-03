@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   markDuplicateCandidates,
+  parseFlexibleDate,
   parseStatementFile,
   parseStatementText,
   redactInlinePII,
@@ -780,7 +781,24 @@ describe('statementImporter — PII Sanitization & Parsing', () => {
       amountCents: 300000,
     });
   });
+
+  it('validates real calendar month lengths (28/29/30/31) in parseFlexibleDate', () => {
+    expect(parseFlexibleDate('31/01/2026')).toBe('2026-01-31');
+    expect(parseFlexibleDate('28/02/2026')).toBe('2026-02-28');
+    expect(parseFlexibleDate('29/02/2024')).toBe('2024-02-29');
+    expect(parseFlexibleDate('30/04/2026')).toBe('2026-04-30');
+    expect(parseFlexibleDate('31/12/2026')).toBe('2026-12-31');
+    expect(parseFlexibleDate('2026-12-31')).toBe('2026-12-31');
+
+    // Impossible calendar dates must be rejected
+    expect(parseFlexibleDate('29/02/2026')).toBeNull();
+    expect(parseFlexibleDate('31/02/2026')).toBeNull();
+    expect(parseFlexibleDate('31/04/2026')).toBeNull();
+    expect(parseFlexibleDate('2026-02-30')).toBeNull();
+    expect(parseFlexibleDate('2026-13-01')).toBeNull();
+  });
 });
+
 
 
 

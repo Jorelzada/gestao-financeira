@@ -114,4 +114,13 @@ describe('Firestore Security Rules & Blueprint Integrity (Eight Pillars + Dirty 
       }
     }
   });
+
+  it('allows full calendar month day range (1..31) for cards, debts, and recurrences', () => {
+    expect(rulesContent).toContain('isSafeInt(data.closingDay, 1, 31)');
+    expect(rulesContent).toContain('isSafeInt(data.dueDay, 1, 31)');
+    expect(rulesContent).toContain('isSafeInt(data.dayOfMonth, 1, 31)');
+    expect(rulesContent).not.toContain('isSafeInt(data.closingDay, 1, 28)');
+    expect(rulesContent).not.toContain('isSafeInt(data.dueDay, 1, 28)');
+  });
 });
+
