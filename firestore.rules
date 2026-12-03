@@ -41,11 +41,11 @@ service cloud.firestore {
     }
 
     function isValidDateStr(val) {
-      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+      return val is string && val.size() == 10 && val.matches('^(19|20)\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
     }
 
     function isValidMonthStr(val) {
-      return val is string && val.size() == 7 && val.matches('^\\d{4}-\\d{2}$');
+      return val is string && val.size() == 7 && val.matches('^(19|20)\\d{2}-(0[1-9]|1[0-2])$');
     }
 
     function isSafeInt(val, minVal, maxVal) {
@@ -168,11 +168,11 @@ service cloud.firestore {
                : (data.type == 'expense' && isValidId(data.cardId) && data.accountId == '' && isValidMonthStr(data.invoiceMonth))
              ) &&
              data.status in ['paid', 'pending'] &&
-             data.installmentGroupId is string && data.installmentGroupId.size() <= 128 &&
+             (data.installmentGroupId == '' || isValidId(data.installmentGroupId)) &&
              isSafeInt(data.installmentNumber, 1, 120) &&
              isSafeInt(data.totalInstallments, 1, 120) &&
              data.installmentNumber <= data.totalInstallments &&
-             data.recurrenceId is string && data.recurrenceId.size() <= 128 &&
+             (data.recurrenceId == '' || isValidId(data.recurrenceId)) &&
              data.notes is string && data.notes.size() <= 300 &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;
@@ -448,6 +448,7 @@ service cloud.firestore {
         allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
         allow create: if isValidId(userId) && isValidId(paymentId) && isOwner(userId) &&
                          isValidInvoicePayment(incoming(), userId) &&
+                         paymentId == incoming().cardId + '__' + incoming().invoiceMonth &&
                          incoming().createdAt == request.time &&
                          incoming().updatedAt == request.time &&
                          existsAfter(/databases/$(database)/documents/users/$(userId)/cards/$(incoming().cardId)) &&

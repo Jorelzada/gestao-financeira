@@ -1933,6 +1933,11 @@ export async function parseStatementFile(
     existingTransactions?: Transaction[];
   }
 ): Promise<StatementParseResult> {
+  const MAX_IMPORT_FILE_BYTES = 15 * 1024 * 1024;
+  if (typeof file.size === 'number' && file.size > MAX_IMPORT_FILE_BYTES) {
+    throw new Error('O arquivo excede o limite de 15 MB para importação segura.');
+  }
+
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.pdf')) {
     const extracted = await extractTextFromPDF(file);

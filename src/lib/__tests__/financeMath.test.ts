@@ -1135,6 +1135,75 @@ describe('financeMath — Profile Scoping (Personal, Business & Combined)', () =
     expect(addMonthsToDate('', 1)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(buildRecurrenceDateStr('', 31)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
+
+  it('neutralizes spreadsheet formula triggers in CSV text columns while keeping numeric expense values intact', () => {
+    const csv = generateTransactionsCSV(
+      [
+        {
+          id: 'tx_formula_1',
+          userId: 'u1',
+          type: 'expense',
+          description: '=CMD|\'/C calc\'!A0',
+          amountCents: 15000,
+          date: '2026-12-03',
+          categoryId: 'cat_1',
+          paymentMethod: 'account',
+          accountId: 'acc_1',
+          cardId: '',
+          invoiceMonth: '',
+          status: 'paid',
+          installmentGroupId: '',
+          installmentNumber: 1,
+          totalInstallments: 1,
+          recurrenceId: '',
+          notes: '+SUM(A1:A2)',
+        },
+        {
+          id: 'tx_formula_2',
+          userId: 'u1',
+          type: 'income',
+          description: '@HYPERLINK("https://example.com")',
+          amountCents: 25000,
+          date: '2026-12-02',
+          categoryId: 'cat_1',
+          paymentMethod: 'account',
+          accountId: 'acc_1',
+          cardId: '',
+          invoiceMonth: '',
+          status: 'paid',
+          installmentGroupId: '',
+          installmentNumber: 1,
+          totalInstallments: 1,
+          recurrenceId: '',
+          notes: '-2+3',
+        },
+      ],
+      [{ id: 'cat_1', userId: 'u1', name: '=Categoria', type: 'expense', color: '#2563EB', icon: 'Tag' }],
+      [
+        {
+          id: 'acc_1',
+          userId: 'u1',
+          name: 'Conta Principal',
+          institution: 'Banco',
+          type: 'checking',
+          initialBalanceCents: 0,
+          color: '#2563EB',
+          archived: false,
+        },
+      ],
+      []
+    );
+
+    expect(csv).toContain(`"'=CMD|'/C calc'!A0"`);
+    expect(csv).toContain(`"'+SUM(A1:A2)"`);
+    expect(csv).toContain(`"'=Categoria"`);
+    expect(csv).toContain(`"'@HYPERLINK(""https://example.com"")"`);
+    expect(csv).toContain(`"'-2+3"`);
+    // Signed numeric expense column stays a clean number (no apostrophe prefix)
+    expect(csv).toContain('"-150,00"');
+    expect(csv).toContain('"250,00"');
+  });
 });
+
 
 

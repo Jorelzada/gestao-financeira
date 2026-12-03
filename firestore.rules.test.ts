@@ -122,5 +122,16 @@ describe('Firestore Security Rules & Blueprint Integrity (Eight Pillars + Dirty 
     expect(rulesContent).not.toContain('isSafeInt(data.closingDay, 1, 28)');
     expect(rulesContent).not.toContain('isSafeInt(data.dueDay, 1, 28)');
   });
+
+  it('enforces valid calendar month/day regexes, reference IDs, and deterministic invoice payment IDs', () => {
+    expect(rulesContent).toContain(
+      "val.matches('^(19|20)\\\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\\\d|3[01])$')"
+    );
+    expect(rulesContent).toContain("val.matches('^(19|20)\\\\d{2}-(0[1-9]|1[0-2])$')");
+    expect(rulesContent).toContain("(data.installmentGroupId == '' || isValidId(data.installmentGroupId))");
+    expect(rulesContent).toContain("(data.recurrenceId == '' || isValidId(data.recurrenceId))");
+    expect(rulesContent).toContain("paymentId == incoming().cardId + '__' + incoming().invoiceMonth");
+  });
 });
+
 

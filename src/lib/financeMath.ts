@@ -835,9 +835,16 @@ export function generateTransactionsCSV(
   const accMap = new Map(accounts.map((a) => [a.id, a.name]));
   const cardMap = new Map(cards.map((c) => [c.id, c.name]));
 
-  const escapeCSV = (val: string) => {
+  const escapeCSVRaw = (val: string) => {
     const safe = val.replace(/"/g, '""');
     return `"${safe}"`;
+  };
+
+  const escapeCSVText = (val: string) => {
+    const neutralized = /^[\t\r]*[=+\-@]/.test(val) || /^[\t\r]/.test(val) || /^\s+[=+\-@]/.test(val)
+      ? `'${val}`
+      : val;
+    return escapeCSVRaw(neutralized);
   };
 
   const headers = [
@@ -863,27 +870,28 @@ export function generateTransactionsCSV(
       const parcela =
         tx.totalInstallments > 1 ? `${tx.installmentNumber}/${tx.totalInstallments}` : 'À vista';
       const signedCents = tx.type === 'income' ? tx.amountCents : -tx.amountCents;
+      const formattedAmount = (signedCents / 100).toFixed(2).replace('.', ',');
       return [
-        formatDateBR(tx.date),
-        tx.type === 'income' ? 'Receita' : 'Despesa',
-        tx.description,
-        catMap.get(tx.categoryId) ?? 'Outros',
-        tx.paymentMethod === 'account' ? 'Conta' : 'Cartão de Crédito',
-        origin,
-        parcela,
-        tx.status === 'paid'
-          ? tx.type === 'income'
-            ? 'Recebida'
-            : 'Paga'
-          : tx.type === 'income'
-            ? 'Pendente (A receber)'
-            : 'Pendente (A pagar)',
-        (signedCents / 100).toFixed(2).replace('.', ','),
-        tx.notes,
-      ]
-        .map(escapeCSV)
-        .join(';');
+        escapeCSVText(formatDateBR(tx.date)),
+        escapeCSVText(tx.type === 'income' ? 'Receita' : 'Despesa'),
+        escapeCSVText(tx.description),
+        escapeCSVText(catMap.get(tx.categoryId) ?? 'Outros'),
+        escapeCSVText(tx.paymentMethod === 'account' ? 'Conta' : 'Cartão de Crédito'),
+        escapeCSVText(origin),
+        escapeCSVText(parcela),
+        escapeCSVText(
+          tx.status === 'paid'
+            ? tx.type === 'income'
+              ? 'Recebida'
+              : 'Paga'
+            : tx.type === 'income'
+              ? 'Pendente (A receber)'
+              : 'Pendente (A pagar)'
+        ),
+        escapeCSVRaw(formattedAmount),
+        escapeCSVText(tx.notes),
+      ].join(';');
     });
 
-  return '\uFEFF' + [headers.map(escapeCSV).join(';'), ...rows].join('\n');
+  return '\uFEFF' + [headers.map(escapeCSVText).join(';'), ...rows].join('\n');
 }
